@@ -43,6 +43,22 @@ public sealed class BillingTests
     }
 
     [IntegrationFact]
+    public async Task Signup_with_a_master_email_gets_complimentary_pro_instead_of_a_trial()
+    {
+        // Don Abraham is never charged: mixed case and padding must still match.
+        var (owner, _) = await ApiClient.SignupAsync(_factory, "MX", " Lowboy.DJ@gmail.com ");
+
+        var sub = await (await owner.Get("/billing/subscription")).DataAsync();
+        sub.Str("status").Should().Be("Active");
+        sub.Str("plan").Should().Be("Pro");
+        sub.Str("provider").Should().Be("Manual");
+        sub.GetProperty("hasFullAccess").GetBoolean().Should().BeTrue();
+        sub.GetProperty("amount").ValueKind.Should().Be(JsonValueKind.Null);
+        sub.GetProperty("currentPeriodEndsAtUtc").ValueKind.Should().Be(JsonValueKind.Null);
+        sub.GetProperty("maxBranches").GetInt32().Should().Be(10);
+    }
+
+    [IntegrationFact]
     public async Task Signup_rejects_an_email_that_already_has_an_account_and_requires_the_terms()
     {
         var email = $"dup{Guid.NewGuid():N}"[..20] + "@example.com";
