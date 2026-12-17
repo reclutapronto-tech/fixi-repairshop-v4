@@ -6,11 +6,12 @@ import { customersApi, devicesApi, ordersApi, usersApi } from '../../api/endpoin
 import { errorMessage, newIdempotencyKey } from '../../api/http'
 import type { CloudLockStatus, Customer, Device, Priority, ReceptionChecklist, RepairOrder, UnlockMethod } from '../../api/types'
 import { CustomerSearch, SignaturePad } from '../../components/domain'
-import { Alert, Button, Card, Checkbox, Field, Input, PageHeader, Select, Textarea } from '../../components/ui'
+import { Alert, Button, Card, Field, Input, PageHeader, Select, Textarea } from '../../components/ui'
 import { cn } from '../../lib/cn'
-import { fromLocalInput } from '../../lib/format'
-import { openPdf, printPdf } from '../../lib/files'
+import { fromLocalInput, parseAmount } from '../../lib/format'
+import { openPdf } from '../../lib/files'
 import { CLOUD_LOCK, ISSUE_CATEGORIES, PRIORITY, UNLOCK_METHOD } from '../../lib/labels'
+import { CURRENCIES, useDefaultCurrency } from '../../lib/shop'
 import { trackingWhatsAppUrl } from '../../lib/whatsapp'
 import { CustomerForm, DeviceForm } from '../customers/forms'
 import { emptyCustomer, emptyDevice } from '../customers/model'
@@ -54,6 +55,10 @@ export function NewOrderPage() {
   const [priority, setPriority] = useState<Priority>('Normal')
   const [promised, setPromised] = useState(defaultPromise())
   const [technicianId, setTechnicianId] = useState('')
+  const [agreedPrice, setAgreedPrice] = useState('')
+  const [agreedCurrency, setAgreedCurrency] = useState('')
+  const [priceError, setPriceError] = useState<string | undefined>()
+  const defaultCurrency = useDefaultCurrency()
   const [checks, setChecks] = useState<Record<string, boolean | null>>({})
   const [cloudLock, setCloudLock] = useState<CloudLockStatus>('Unknown')
   const [battery, setBattery] = useState('')
@@ -61,14 +66,15 @@ export function NewOrderPage() {
   const [powersOn, setPowersOn] = useState<boolean | null>(null)
   const [unlockMethod, setUnlockMethod] = useState<UnlockMethod>('None')
   const [unlockValue, setUnlockValue] = useState('')
-  const [notify, setNotify] = useState(false)
   const [signature, setSignature] = useState<string | null>(null)
   const [signer, setSigner] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [issueError, setIssueError] = useState<string | undefined>()
   const idempotencyKey = useMemo(() => newIdempotencyKey(), [])
-  const trackingMessageUrl = order?.customerNotificationsOptIn
+  // Manual send from the shop's own WhatsApp: always offered when the phone is
+  // valid, unlike the automatic received message, which respects opt-in.
+  const trackingMessageUrl = order
     ? trackingWhatsAppUrl(customer?.whatsAppNumber, order.customerName, order.code, order.trackingUrl)
     : null
 
@@ -99,6 +105,12 @@ export function NewOrderPage() {
       document.querySelector<HTMLInputElement | HTMLTextAreaElement>('[name="issueDescription"]')?.focus()
       return
     }
+    const priceAmount = agreedPrice.trim() ? parseAmount(agreedPrice) : null
+    if (agreedPrice.trim() && (priceAmount === null || priceAmount <= 0)) {
+      setPriceError('Indicá un precio válido mayor a cero, o dejalo vacío.')
+      document.querySelector<HTMLInputElement>('[name="agreedPrice"]')?.focus()
+      return
+    }
     setSaving(true)
     setError(null)
     try {
@@ -112,7 +124,9 @@ export function NewOrderPage() {
           priority,
           assignedTechnicianId: technicianId || null,
           promisedAtUtc: fromLocalInput(promised),
-          sendReceivedMessage: notify && customer.notificationsOptIn,
+          // The shop sends the tracking link manually via WhatsApp at the end;
+          // no automatic received message, to avoid duplicates.
+          sendReceivedMessage: false,
         },
         idempotencyKey
       )
@@ -143,6 +157,14 @@ export function NewOrderPage() {
           await ordersApi.saveSignature(created.id, 'Reception', signer.trim() || customer.fullName, signature)
         } catch (err) {
           problems.push(`firma: ${errorMessage(err)}`)
+        }
+      }
+
+      if (priceAmount !== null) {
+        try {
+          await ordersApi.setAgreedPrice(created.id, priceAmount, agreedCurrency || defaultCurrency)
+        } catch (err) {
+          problems.push(`precio: ${errorMessage(err)}`)
         }
       }
 
@@ -188,14 +210,12 @@ export function NewOrderPage() {
               onUseExisting={async (id) => {
                 const selected = await customersApi.get(id)
                 setCustomer(selected)
-                setNotify(false)
                 setCreatingCustomer(false)
                 setStep('device')
               }}
               onSubmit={async (input) => {
                 const c = await customersApi.create(input)
                 setCustomer(c)
-                setNotify(false)
                 setCreatingCustomer(false)
                 setStep('device')
               }}
@@ -206,7 +226,6 @@ export function NewOrderPage() {
                 autoFocus
                 onSelect={(c) => {
                   setCustomer(c)
-                  setNotify(false)
                   setStep('device')
                 }}
               />
@@ -322,6 +341,30 @@ export function NewOrderPage() {
                   <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Accesorios que deja, observaciones…" />
                 </Field>
               </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field
+                  label="Precio de la reparación (opcional)"
+                  error={priceError}
+                  hint="Si ya lo acordaron con el cliente, queda fijado al crear la orden. Déjalo vacío si se cotiza después."
+                >
+                  <Input
+                    name="agreedPrice"
+                    inputMode="decimal"
+                    placeholder="Ej: 850"
+                    value={agreedPrice}
+                    onChange={(e) => { setAgreedPrice(e.target.value); setPriceError(undefined) }}
+                  />
+                </Field>
+                <Field label="Moneda">
+                  <Select value={agreedCurrency || defaultCurrency} onChange={(e) => setAgreedCurrency(e.target.value)}>
+                    {CURRENCIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              </div>
             </div>
           </Card>
 
@@ -384,7 +427,6 @@ export function NewOrderPage() {
             </div>
           </Card>
 
-          <Checkbox label="Avisarle al cliente que recibimos el equipo (con el enlace de seguimiento)" description={customer.notificationsOptIn ? 'Solo se enviará si el cliente aceptó recibir avisos.' : 'El cliente no aceptó recibir avisos; no se enviará ningún mensaje.'} checked={notify && customer.notificationsOptIn} disabled={!customer.notificationsOptIn} onChange={(e) => setNotify(e.target.checked)} />
           {error ? <Alert tone="rose">{error}</Alert> : null}
           <div className="fx-reception-actions flex justify-end gap-2">
             <Button onClick={() => setStep('device')}>Anterior</Button>
@@ -418,13 +460,12 @@ export function NewOrderPage() {
                   rel="noopener noreferrer"
                   className="fixi-button inline-flex h-10 items-center justify-center gap-2 rounded-md border border-emerald-600 bg-emerald-600 px-3.5 text-sm font-medium text-white transition hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-emerald-500"
                 >
-                  Enviar seguimiento por WhatsApp
+                  Enviar por WhatsApp
                 </a>
               ) : null}
               <Button variant="primary" onClick={() => void openPdf(`/orders/${order.id}/documents/intake`)}>
                 Imprimir comprobante de ingreso
               </Button>
-              <Button onClick={() => void printPdf(`/orders/${order.id}/documents/label`)}>Imprimir etiqueta QR</Button>
               <Button onClick={() => navigate(`/orders/${order.id}`)}>Ver orden</Button>
               <Button variant="ghost" onClick={() => window.location.reload()}>
                 Cargar otra
@@ -438,12 +479,9 @@ export function NewOrderPage() {
             </p>
             {trackingMessageUrl ? (
               <p className="text-xs text-slate-500">WhatsApp abrirá el chat con el mensaje listo; confirma el envío en la aplicación.</p>
-            ) : order.customerNotificationsOptIn ? (
-              <p className="text-xs text-amber-700">No se pudo preparar WhatsApp porque el teléfono del cliente no tiene un formato válido.</p>
             ) : (
-              <p className="text-xs text-slate-500">El cliente no autorizó avisos por WhatsApp. El comprobante incluye el QR para consultar el estatus.</p>
+              <p className="text-xs text-amber-700">No se pudo preparar WhatsApp porque el teléfono del cliente no tiene un formato válido.</p>
             )}
-            <p className="text-xs text-slate-500">El comprobante incluye los datos de ingreso; la etiqueta QR es la versión compacta para colocar en el equipo.</p>
           </div>
         </Card>
       ) : null}
