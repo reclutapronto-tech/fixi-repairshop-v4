@@ -16,6 +16,13 @@ namespace RepairShop.Application.Billing;
 /// </summary>
 public sealed class SignupService
 {
+    // Master accounts: never charged, full Pro access forever (complimentary).
+    // Don Abraham (SrFix, Juan Pablo) must never be asked to pay for Fixi.
+    private static readonly HashSet<string> MasterEmails = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "lowboy.dj@gmail.com",
+    };
+
     private readonly IShopRepository _shops;
     private readonly IUserRepository _users;
     private readonly ISubscriptionRepository _subscriptions;
@@ -74,7 +81,10 @@ public sealed class SignupService
         var shop = new Shop(shopName, phone: null, addressLine: null, city: null, country: country, nowUtc: now);
         shop.UpdateRegional(regional.Currency, regional.Currency, regional.PhoneCountryCode, regional.TimeZone, now);
         var user = new AppUser(shop.Id, email, ownerName, UserRole.Admin, _hasher.Hash(req.Password), now);
-        var subscription = Subscription.StartTrial(shop.OrganizationId, country, _options.TrialDays, now);
+        var isMaster = MasterEmails.Contains(email);
+        var subscription = isMaster
+            ? Subscription.Complimentary(shop.OrganizationId, PlanId.Pro, country, now)
+            : Subscription.StartTrial(shop.OrganizationId, country, _options.TrialDays, now);
 
         await _uow.InTransactionAsync(async tct =>
         {
@@ -85,7 +95,7 @@ public sealed class SignupService
             await _provisioner.ProvisionAsync(shop.Id, tct);
             await _auth.QueueEmailVerificationAsync(user, tct);
             await _audit.AddAsync(shop.Id, "shop", shop.Id, "shop_signup", new Actor(user.Id, user.Email, user.Role.ToString()),
-                new { country, trialDays = _options.TrialDays }, tct);
+                new { country, trialDays = _options.TrialDays, complimentary = isMaster }, tct);
             await _uow.SaveChangesAsync(tct);
             return true;
         }, ct);
