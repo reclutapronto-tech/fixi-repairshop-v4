@@ -6,7 +6,7 @@ import { customersApi, devicesApi, ordersApi, usersApi } from '../../api/endpoin
 import { errorMessage, newIdempotencyKey } from '../../api/http'
 import type { CloudLockStatus, Customer, Device, Priority, ReceptionChecklist, RepairOrder, UnlockMethod } from '../../api/types'
 import { CustomerSearch, SignaturePad } from '../../components/domain'
-import { Alert, Button, Card, Checkbox, Field, Input, PageHeader, Select, Textarea } from '../../components/ui'
+import { Alert, Button, Card, Field, Input, PageHeader, Select, Textarea } from '../../components/ui'
 import { cn } from '../../lib/cn'
 import { fromLocalInput, parseAmount } from '../../lib/format'
 import { openPdf } from '../../lib/files'
@@ -66,7 +66,6 @@ export function NewOrderPage() {
   const [powersOn, setPowersOn] = useState<boolean | null>(null)
   const [unlockMethod, setUnlockMethod] = useState<UnlockMethod>('None')
   const [unlockValue, setUnlockValue] = useState('')
-  const [notify, setNotify] = useState(false)
   const [signature, setSignature] = useState<string | null>(null)
   const [signer, setSigner] = useState('')
   const [saving, setSaving] = useState(false)
@@ -125,7 +124,9 @@ export function NewOrderPage() {
           priority,
           assignedTechnicianId: technicianId || null,
           promisedAtUtc: fromLocalInput(promised),
-          sendReceivedMessage: notify && customer.notificationsOptIn,
+          // The shop sends the tracking link manually via WhatsApp at the end;
+          // no automatic received message, to avoid duplicates.
+          sendReceivedMessage: false,
         },
         idempotencyKey
       )
@@ -209,14 +210,12 @@ export function NewOrderPage() {
               onUseExisting={async (id) => {
                 const selected = await customersApi.get(id)
                 setCustomer(selected)
-                setNotify(false)
                 setCreatingCustomer(false)
                 setStep('device')
               }}
               onSubmit={async (input) => {
                 const c = await customersApi.create(input)
                 setCustomer(c)
-                setNotify(false)
                 setCreatingCustomer(false)
                 setStep('device')
               }}
@@ -227,7 +226,6 @@ export function NewOrderPage() {
                 autoFocus
                 onSelect={(c) => {
                   setCustomer(c)
-                  setNotify(false)
                   setStep('device')
                 }}
               />
@@ -429,7 +427,6 @@ export function NewOrderPage() {
             </div>
           </Card>
 
-          <Checkbox label="Avisarle al cliente que recibimos el equipo (con el enlace de seguimiento)" description={customer.notificationsOptIn ? 'Solo se enviará si el cliente aceptó recibir avisos.' : 'El cliente no aceptó recibir avisos; no se enviará ningún mensaje.'} checked={notify && customer.notificationsOptIn} disabled={!customer.notificationsOptIn} onChange={(e) => setNotify(e.target.checked)} />
           {error ? <Alert tone="rose">{error}</Alert> : null}
           <div className="fx-reception-actions flex justify-end gap-2">
             <Button onClick={() => setStep('device')}>Anterior</Button>
