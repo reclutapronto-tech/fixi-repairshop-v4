@@ -8,9 +8,10 @@ import type { CloudLockStatus, Customer, Device, Priority, ReceptionChecklist, R
 import { CustomerSearch, SignaturePad } from '../../components/domain'
 import { Alert, Button, Card, Checkbox, Field, Input, PageHeader, Select, Textarea } from '../../components/ui'
 import { cn } from '../../lib/cn'
-import { fromLocalInput } from '../../lib/format'
+import { fromLocalInput, parseAmount } from '../../lib/format'
 import { openPdf, printPdf } from '../../lib/files'
 import { CLOUD_LOCK, ISSUE_CATEGORIES, PRIORITY, UNLOCK_METHOD } from '../../lib/labels'
+import { CURRENCIES, useDefaultCurrency } from '../../lib/shop'
 import { trackingWhatsAppUrl } from '../../lib/whatsapp'
 import { CustomerForm, DeviceForm } from '../customers/forms'
 import { emptyCustomer, emptyDevice } from '../customers/model'
@@ -54,6 +55,10 @@ export function NewOrderPage() {
   const [priority, setPriority] = useState<Priority>('Normal')
   const [promised, setPromised] = useState(defaultPromise())
   const [technicianId, setTechnicianId] = useState('')
+  const [agreedPrice, setAgreedPrice] = useState('')
+  const [agreedCurrency, setAgreedCurrency] = useState('')
+  const [priceError, setPriceError] = useState<string | undefined>()
+  const defaultCurrency = useDefaultCurrency()
   const [checks, setChecks] = useState<Record<string, boolean | null>>({})
   const [cloudLock, setCloudLock] = useState<CloudLockStatus>('Unknown')
   const [battery, setBattery] = useState('')
@@ -97,6 +102,12 @@ export function NewOrderPage() {
     if (issue.trim().length < 5) {
       setIssueError('Describe la falla con al menos 5 caracteres.')
       document.querySelector<HTMLInputElement | HTMLTextAreaElement>('[name="issueDescription"]')?.focus()
+      return
+    }
+    const priceAmount = agreedPrice.trim() ? parseAmount(agreedPrice) : null
+    if (agreedPrice.trim() && (priceAmount === null || priceAmount <= 0)) {
+      setPriceError('Indicá un precio válido mayor a cero, o dejalo vacío.')
+      document.querySelector<HTMLInputElement>('[name="agreedPrice"]')?.focus()
       return
     }
     setSaving(true)
@@ -143,6 +154,14 @@ export function NewOrderPage() {
           await ordersApi.saveSignature(created.id, 'Reception', signer.trim() || customer.fullName, signature)
         } catch (err) {
           problems.push(`firma: ${errorMessage(err)}`)
+        }
+      }
+
+      if (priceAmount !== null) {
+        try {
+          await ordersApi.setAgreedPrice(created.id, priceAmount, agreedCurrency || defaultCurrency)
+        } catch (err) {
+          problems.push(`precio: ${errorMessage(err)}`)
         }
       }
 
@@ -320,6 +339,30 @@ export function NewOrderPage() {
                 </Field>
                 <Field label="Notas internas">
                   <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Accesorios que deja, observaciones…" />
+                </Field>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field
+                  label="Precio de la reparación (opcional)"
+                  error={priceError}
+                  hint="Si ya lo acordaron con el cliente, queda fijado al crear la orden. Déjalo vacío si se cotiza después."
+                >
+                  <Input
+                    name="agreedPrice"
+                    inputMode="decimal"
+                    placeholder="Ej: 850"
+                    value={agreedPrice}
+                    onChange={(e) => { setAgreedPrice(e.target.value); setPriceError(undefined) }}
+                  />
+                </Field>
+                <Field label="Moneda">
+                  <Select value={agreedCurrency || defaultCurrency} onChange={(e) => setAgreedCurrency(e.target.value)}>
+                    {CURRENCIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </Select>
                 </Field>
               </div>
             </div>
