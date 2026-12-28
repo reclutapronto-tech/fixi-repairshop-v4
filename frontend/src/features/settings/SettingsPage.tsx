@@ -256,7 +256,7 @@ function LogoCard({ settings }: { settings: ShopSettings }) {
     <Card title="Logo" actions={settings.logoUrl ? <Button size="sm" variant="ghost" loading={remove.isPending} onClick={() => remove.mutate()}>Quitar</Button> : null}>
       <div className="flex items-center gap-4">
         <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300 bg-slate-50">
-          {settings.logoUrl ? <img src={settings.logoUrl} alt="Logo del negocio" className="max-h-full max-w-full object-contain" /> : <span className="text-xs text-slate-400">Sin logo</span>}
+          {settings.logoUrl ? <img src={settings.logoUrl} alt="Logo del negocio" className="max-h-full max-w-full object-contain" /> : <span className="text-xs text-slate-600">Sin logo</span>}
         </div>
         <div className="text-sm text-slate-600">
           <p>Aparece en comprobantes, cotizaciones, tickets y en el portal del cliente.</p>

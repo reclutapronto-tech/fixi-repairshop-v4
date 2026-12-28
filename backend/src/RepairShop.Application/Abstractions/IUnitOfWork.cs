@@ -17,6 +17,10 @@ public interface IUnitOfWork
     /// </summary>
     Task<T> RetryOnConflictAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken ct, int maxAttempts = 3);
 
+    /// <summary>Transaction-scoped advisory lock (PostgreSQL pg_advisory_xact_lock). Must be called
+    /// inside InTransactionAsync; serializes work on the same key across API instances.</summary>
+    Task LockAsync(string key, CancellationToken ct);
+
     /// <summary>Stops tracking an entity whose insert failed (so later saves don't retry it).</summary>
     void Detach(object entity);
 }

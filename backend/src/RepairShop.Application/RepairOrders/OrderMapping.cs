@@ -15,7 +15,7 @@ public static class OrderMapping
         return new OrderFinancialsResponse(currency, agreed, info.ExtraCharges, total, info.Paid, Money.Round(total - info.Paid), o.QuoteAmount is not null);
     }
 
-    public static RepairOrderResponse ToResponse(RepairOrder o, OrderReadInfo info, string defaultCurrency, IAppLinks links, DateTime nowUtc)
+    public static RepairOrderResponse ToResponse(RepairOrder o, OrderReadInfo info, string defaultCurrency, IAppLinks links, DateTime nowUtc, bool includeTrackingUrl = true)
     {
         var money = Financials(o, info, defaultCurrency);
         return new RepairOrderResponse(
@@ -31,7 +31,7 @@ public static class OrderMapping
             o.UnlockMethod.ToString(), o.UnlockSecretProtected is not null,
             o.ReceptionSignatureFileId is not null, o.ReceptionSignedByName,
             o.DeliverySignatureFileId is not null, o.DeliverySignedByName,
-            links.Tracking(o.PublicToken),
+            includeTrackingUrl ? links.Tracking(o.PublicToken) : null,
             RepairOrder.AllowedTransitions(o.Status).Select(s => s.ToString()).ToList(),
             info.PhotosCount, info.CustomerNotificationsOptIn);
     }

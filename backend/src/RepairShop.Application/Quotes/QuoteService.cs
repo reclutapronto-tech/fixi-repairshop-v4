@@ -148,6 +148,21 @@ public sealed class QuoteService
     private async Task<QuoteActionResponse> DecideAsync(Guid shopId, Guid orderId, Guid quoteId, bool approve, QuoteDecisionSource source,
         string? note, string? ip, Actor actor, CancellationToken ct)
     {
+        // Approval reserves stock: run it in one transaction and lock each inventory item so two
+        // simultaneous approvals cannot reserve the same last piece (available never goes negative).
+        var (warnings, quoteVersion) = await _uow.InTransactionAsync(async tx =>
+            await DecideInTransactionAsync(shopId, orderId, quoteId, approve, source, note, ip, actor, tx), ct);
+
+        var order = await RequireOrderAsync(shopId, orderId, ct);
+        var quote = await RequireQuoteAsync(shopId, orderId, quoteId, ct);
+        var msg = await _notifications.NotifyOrderAsync(shopId, order, approve ? TemplateKeys.QuoteApproved : TemplateKeys.QuoteRejected,
+            $"order:{orderId}:quote:{quote.Id}:{(approve ? "approved" : "rejected")}", true, null, actor, ct);
+        return new QuoteActionResponse(ToResponse(quote), msg.Body, msg.WhatsAppUrl, msg.OutboxItemId, warnings);
+    }
+
+    private async Task<(List<string> Warnings, int Version)> DecideInTransactionAsync(Guid shopId, Guid orderId, Guid quoteId, bool approve, QuoteDecisionSource source,
+        string? note, string? ip, Actor actor, CancellationToken ct)
+    {
         var now = _clock.UtcNow;
         var order = await RequireOrderAsync(shopId, orderId, ct);
         if (order.IsFinal) throw new DomainException("La orden está finalizada.");
@@ -177,10 +192,7 @@ public sealed class QuoteService
         await _audit.AddAsync(shopId, EntityType, orderId, approve ? "quote_approved" : "quote_rejected", actor,
             new { quote.Version, quote.Total, source = source.ToString(), note }, ct);
         await _uow.SaveChangesAsync(ct);
-
-        var msg = await _notifications.NotifyOrderAsync(shopId, order, approve ? TemplateKeys.QuoteApproved : TemplateKeys.QuoteRejected,
-            $"order:{orderId}:quote:{quote.Id}:{(approve ? "approved" : "rejected")}", true, null, actor, ct);
-        return new QuoteActionResponse(ToResponse(quote), msg.Body, msg.WhatsAppUrl, msg.OutboxItemId, warnings);
+        return (warnings, quote.Version);
     }
 
     /// <summary>Releases previous reservations of the order and reserves the parts of the approved quote.</summary>
@@ -193,17 +205,23 @@ public sealed class QuoteService
             .Select(g => (ItemId: g.Key, Qty: (int)g.Sum(i => i.Quantity))).ToList();
         if (partLines.Count == 0) return warnings;
 
+        foreach (var itemId in partLines.Select(p => p.ItemId).OrderBy(id => id))
+            await _uow.LockAsync($"fixi-inventory-reserve:{shopId}:{itemId}", ct);
+
         var items = (await _items.GetByIdsAsync(shopId, partLines.Select(p => p.ItemId).ToList(), ct)).ToDictionary(i => i.Id);
         var reserved = await _reservations.SumActiveByItemsAsync(shopId, partLines.Select(p => p.ItemId).ToList(), order.Id, ct);
 
         foreach (var (itemId, qty) in partLines)
         {
             if (!items.TryGetValue(itemId, out var item) || !item.TrackStock) continue;
-            await _reservations.AddAsync(new InventoryReservation(shopId, itemId, order.Id, quote.Id, qty, now), ct);
-
-            var available = item.QuantityOnHand - reserved.GetValueOrDefault(itemId);
+            var available = Math.Max(0, item.QuantityOnHand - reserved.GetValueOrDefault(itemId));
+            // Reserve only what is actually available: available can never go negative and the
+            // order that got the piece can always use it. The rest stays pending purchase.
+            var toReserve = Math.Min(qty, available);
+            if (toReserve > 0)
+                await _reservations.AddAsync(new InventoryReservation(shopId, itemId, order.Id, quote.Id, toReserve, now), ct);
             if (available < qty)
-                warnings.Add($"Stock insuficiente de \"{item.Name}\": disponibles {Math.Max(0, available)}, necesarios {qty}. Pasa la orden a \"Esperando refacción\" y genera la compra.");
+                warnings.Add($"Existencias insuficientes de \"{item.Name}\": se apartaron {toReserve} de {qty} (disponibles {available}). Pasa la orden a \"Esperando refacción\" y genera la compra.");
         }
 
         return warnings;

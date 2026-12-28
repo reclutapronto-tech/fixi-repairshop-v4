@@ -176,10 +176,12 @@ public sealed class CashRegisterService
         else
             summary = BuildSummary(s, movements, null, null);
 
+        var shown = movements.OrderBy(m => m.CreatedAtUtc).TakeLast(100).ToList();
         return new CashSessionResponse(s.Id, s.Number, s.Status.ToString(), s.Currency, s.OpeningCash, s.OpenedByUserId, names.GetValueOrDefault(s.OpenedByUserId),
             s.OpenedAtUtc, s.OpeningNotes, s.ClosedByUserId, s.ClosedByUserId is null ? null : names.GetValueOrDefault(s.ClosedByUserId.Value), s.ClosedAtUtc,
             s.ExpectedCash, s.CountedCash, s.Difference, s.ClosingNotes, summary,
-            includeMovements ? movements.Select(m => ToResponse(m, names.GetValueOrDefault(m.CreatedByUserId))).ToList() : null);
+            includeMovements ? shown.Select(m => ToResponse(m, names.GetValueOrDefault(m.CreatedByUserId))).ToList() : null,
+            movements.Count);
     }
 
     private async Task<string?> NameAsync(Guid userId, CancellationToken ct) => (await _users.GetByIdAsync(userId, ct))?.DisplayName;

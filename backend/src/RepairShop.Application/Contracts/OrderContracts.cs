@@ -55,7 +55,7 @@ public sealed record RepairOrderResponse(
     string? ReceptionSignedByName,
     bool HasDeliverySignature,
     string? DeliverySignedByName,
-    string TrackingUrl,
+    string? TrackingUrl,
     IReadOnlyList<string> AllowedNextStatuses,
     int PhotosCount,
     bool CustomerNotificationsOptIn
@@ -78,7 +78,8 @@ public sealed record RepairOrderUpdateRequest(
     [Required, MinLength(5)] string IssueDescription,
     string? Notes,
     string? IssueCategory = null,
-    int? WarrantyDays = null
+    int? WarrantyDays = null,
+    DateTime? Version = null
 );
 
 public sealed record PlanOrderRequest(

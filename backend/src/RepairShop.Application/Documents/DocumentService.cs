@@ -338,8 +338,8 @@ public sealed class DocumentService
 
     private const string DefaultReceptionTerms =
         "1) La cotización se informa luego del diagnóstico y debe ser aprobada por el cliente antes de reparar. " +
-        "2) El local no se responsabiliza por la información almacenada en el equipo: se recomienda realizar un backup. " +
-        "3) Los equipos no retirados dentro de los 90 días de notificada su reparación podrán generar cargos de depósito. " +
+        "2) El taller no se responsabiliza por la información almacenada en el equipo: se recomienda respaldarla antes de dejarlo. " +
+        "3) Los equipos no recogidos dentro de los 90 días de notificada su reparación podrán generar cargos de depósito. " +
         "4) Para recoger el equipo es indispensable presentar este comprobante o una identificación oficial del titular.";
 
     private const string DefaultWarrantyTerms =

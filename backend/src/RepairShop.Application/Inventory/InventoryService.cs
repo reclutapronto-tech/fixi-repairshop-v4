@@ -122,12 +122,19 @@ public sealed class InventoryService
     {
         if (req.Type is InventoryAdjustmentType.Sale or InventoryAdjustmentType.Consumption or InventoryAdjustmentType.TransferIn or InventoryAdjustmentType.TransferOut)
             throw new DomainException("Ese tipo de movimiento se genera automáticamente (ventas, órdenes o transferencias).");
+        if (req.Type is InventoryAdjustmentType.Purchase or InventoryAdjustmentType.Return && req.DeltaQuantity <= 0)
+            throw new DomainException("Las entradas (compra o devolución) deben ser cantidades positivas. Para bajar existencias usa una corrección con cantidad negativa.");
+        if (req.DeltaQuantity == 0)
+            throw new DomainException("La cantidad del ajuste no puede ser cero.");
 
         await _uow.RetryOnConflictAsync(async c =>
         {
             var now = _clock.UtcNow;
             var item = await RequireItemAsync(shopId, id, c);
-            if (!item.TrackStock) throw new DomainException("Este ítem no controla stock.");
+            if (!item.TrackStock) throw new DomainException("Este ítem no controla existencias.");
+            var reservedNow = (await _reservations.SumActiveByItemsAsync(shopId, new[] { item.Id }, null, c)).GetValueOrDefault(item.Id);
+            if (item.QuantityOnHand + req.DeltaQuantity < reservedNow)
+                throw new DomainException($"No puedes bajar de {reservedNow} pieza(s): están apartadas para órdenes con cotización aprobada.");
             item.ApplyDelta(req.DeltaQuantity, now);
             await _adjustments.AddAsync(new InventoryAdjustment(shopId, item.Id, req.Type, req.DeltaQuantity, req.Reason, null, actor.UserId, now), c);
             await _audit.AddAsync(shopId, EntityTypeItem, item.Id, "inventory_adjusted", actor,
@@ -193,8 +200,10 @@ public sealed class InventoryService
             // Parts promised to this order (approved quote) are consumed first and never charged twice.
             var own = (await _reservations.ListActiveByOrderAsync(shopId, orderId, c)).Where(r => r.InventoryItemId == item.Id).ToList();
             var reservedForOthers = (await _reservations.SumActiveByItemsAsync(shopId, new[] { item.Id }, orderId, c)).GetValueOrDefault(item.Id);
-            if (item.TrackStock && req.QuantityUsed > item.QuantityOnHand - reservedForOthers)
-                throw new DomainException($"Stock disponible insuficiente de \"{item.Name}\": hay {Math.Max(0, item.QuantityOnHand - reservedForOthers)} sin reservar para otras órdenes.");
+            var ownRemaining = own.Sum(r => r.Quantity - r.ConsumedQuantity);
+            var usable = Math.Min(item.QuantityOnHand, Math.Max(ownRemaining, item.QuantityOnHand - reservedForOthers));
+            if (item.TrackStock && req.QuantityUsed > usable)
+                throw new DomainException($"Existencias disponibles insuficientes de \"{item.Name}\": esta orden puede usar {Math.Max(0, usable)} pieza(s).");
 
             var remaining = req.QuantityUsed;
             var covered = 0;
@@ -299,7 +308,7 @@ public sealed class InventoryService
     public static InventoryItemResponse ToResponse(InventoryItem i, int reserved)
         => new(i.Id, i.ShopId, i.Sku, i.Name, i.QuantityOnHand, i.UnitCost, i.UnitCostCurrency, i.IsActive, i.CreatedAtUtc, i.UpdatedAtUtc,
             i.Category, i.Barcode, i.MinStock, i.TrackStock, i.IsSellable, i.SalePrice, i.SalePriceCurrency, i.WarrantyDays, i.Location,
-            reserved, i.TrackStock ? i.QuantityOnHand - reserved : 0, i.IsLowStock(reserved));
+            reserved, i.TrackStock ? Math.Max(0, i.QuantityOnHand - reserved) : 0, i.IsLowStock(reserved));
 
     private static RepairOrderPartUsageResponse ToResponse(RepairOrderPartUsage u, InventoryItem? item)
         => new(u.Id, u.RepairOrderId, u.InventoryItemId, u.QuantityUsed, u.UnitPrice, u.UnitPriceCurrency, u.CreatedByUserId, u.CreatedAtUtc,

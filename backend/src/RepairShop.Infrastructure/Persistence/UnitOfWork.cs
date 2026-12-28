@@ -71,6 +71,9 @@ public sealed class UnitOfWork : IUnitOfWork
         return false;
     }
 
+    public async Task LockAsync(string key, CancellationToken ct)
+        => await _db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({key}))", ct);
+
     public void Detach(object entity) => _db.Entry(entity).State = EntityState.Detached;
 
     private static string DescribeUnique(string? constraint) => constraint switch

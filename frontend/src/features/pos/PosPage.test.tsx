@@ -74,14 +74,14 @@ describe('PosPage', () => {
     await user.click(await screen.findByRole('button', { name: /Templado iPhone 13/ }))
     await user.click(screen.getByRole('button', { name: /Templado iPhone 13/ }))
     await user.click(screen.getByRole('button', { name: /Cargador 20W/ }))
-    expect(screen.getByText(/22\.000,00/, { selector: 'span.text-3xl' })).toBeInTheDocument()
+    expect(screen.getByText(/22,000.00/, { selector: 'span.text-3xl' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Cobrar (F4)' }))
     const amount = await screen.findByLabelText('Monto')
     await user.clear(amount)
     await user.type(amount, '25000')
     expect(screen.getByText('Vuelto')).toBeInTheDocument()
-    expect(screen.getByText(/3\.000,00/)).toBeInTheDocument()
+    expect(screen.getByText(/3,000.00/)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Confirmar cobro' }))
     await waitFor(() => expect(salesApi.create).toHaveBeenCalledTimes(1))
@@ -113,7 +113,7 @@ describe('PosPage', () => {
     await user.click(await screen.findByRole('button', { name: /Cargador 20W/ }))
     await user.selectOptions(screen.getByLabelText('Tipo de descuento'), 'percent')
     await user.type(screen.getByLabelText('Descuento'), '10')
-    expect(screen.getByText(/10\.800,00/, { selector: 'span.text-3xl' })).toBeInTheDocument()
+    expect(screen.getByText(/10,800.00/, { selector: 'span.text-3xl' })).toBeInTheDocument()
   })
 
   it('only lets cash give change', async () => {

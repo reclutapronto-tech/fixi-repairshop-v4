@@ -45,6 +45,8 @@ public sealed class CommercialDocumentService(
             {
                 var sale = await sales.GetByIdAsync(shopId, request.SourceId, tx) ?? throw new NotFoundException("Venta no encontrada.");
                 if (sale.Status == SaleStatus.Voided) throw new DomainException("La venta está anulada.");
+                if (sale.Status == SaleStatus.Refunded || sale.Refunds.Sum(r => r.Amount) >= sale.Total)
+                    throw new DomainException("La venta fue devuelta por completo: no se puede emitir una factura comercial por un importe que ya se regresó al cliente.");
                 currency = sale.Currency; reference = sale.Code; total = sale.Total; discount = sale.DiscountAmount; change = sale.ChangeAmount;
                 customer = sale.CustomerId is null ? null : await customers.GetByIdAsync(shopId, sale.CustomerId.Value, tx);
                 lines.AddRange(sale.Lines.OrderBy(l => l.Position).Select(l => new CommercialDocumentLineInput(l.Description, l.Quantity, l.UnitPrice, l.DiscountAmount, l.Sku)));

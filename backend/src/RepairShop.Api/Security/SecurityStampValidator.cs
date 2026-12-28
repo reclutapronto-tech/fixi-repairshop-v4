@@ -19,6 +19,12 @@ public static class SecurityStampValidator
     /// <summary>Forget the cached stamp after a local change (logout-all, password, role, access).</summary>
     public static void Evict(IMemoryCache cache, Guid userId) => cache.Remove(Key(userId));
 
+    public static void RevokeAccessToken(IMemoryCache cache, string jti, DateTimeOffset expiresUtc)
+    {
+        var ttl = expiresUtc - DateTimeOffset.UtcNow;
+        if (ttl > TimeSpan.Zero) cache.Set($"revoked-jti:{jti}", true, ttl);
+    }
+
     public static async Task ValidateAsync(TokenValidatedContext context)
     {
         var principal = context.Principal;
@@ -37,6 +43,13 @@ public static class SecurityStampValidator
         }
 
         var services = context.HttpContext.RequestServices;
+        var jti = principal.FindFirst("jti")?.Value;
+        if (!string.IsNullOrEmpty(jti) &&
+            services.GetRequiredService<IMemoryCache>().TryGetValue($"revoked-jti:{jti}", out _))
+        {
+            context.Fail("La sesión ya no es válida.");
+            return;
+        }
         var db = services.GetRequiredService<RepairShopDbContext>();
         var shopId = CurrentUser.GetShopId(principal);
         if (!await db.Shops.AsNoTracking().AnyAsync(s => s.Id == shopId && s.IsActive && !s.IsPlatformSuspended &&

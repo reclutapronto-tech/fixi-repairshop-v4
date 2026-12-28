@@ -56,4 +56,5 @@ public sealed record CashSessionResponse(
     decimal? Difference,
     string? ClosingNotes,
     IReadOnlyList<CashSummaryLine> Summary,
-    IReadOnlyList<CashMovementResponse>? Movements);
+    IReadOnlyList<CashMovementResponse>? Movements,
+    int MovementsTotal = 0);

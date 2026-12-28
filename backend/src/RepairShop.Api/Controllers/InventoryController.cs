@@ -3,9 +3,11 @@ using Microsoft.AspNetCore.Mvc;
 using RepairShop.Api.Common;
 using RepairShop.Api.Security;
 using RepairShop.Application.Abstractions;
+using RepairShop.Application.Common;
 using RepairShop.Application.Contracts;
 using RepairShop.Application.Imports;
 using RepairShop.Application.Inventory;
+using RepairShop.Application.Security;
 
 namespace RepairShop.Api.Controllers;
 
@@ -37,17 +39,28 @@ public sealed class InventoryController : ControllerBase
         CancellationToken ct = default)
     {
         var options = new InventorySearchOptions(q, includeInactive, null, null, sortBy, sortDir, skip, take, onlySellable, onlyLowStock, category, brand, model);
-        return Ok(Envelope.Ok(Response.WithTotal(await _inventory.SearchAsync(CurrentUser.GetShopId(User), options, ct))));
+        var result = await _inventory.SearchAsync(CurrentUser.GetShopId(User), options, ct);
+        if (!CurrentUser.HasPermission(User, Permissions.InventoryManage))
+            result = new PagedResult<InventoryItemResponse>(result.Items.Select(RedactCost).ToList(), result.Total);
+        return Ok(Envelope.Ok(Response.WithTotal(result)));
     }
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ApiResponse<InventoryItemResponse>>> Get(Guid id, CancellationToken ct)
-        => Ok(Envelope.Ok(await _inventory.GetAsync(CurrentUser.GetShopId(User), id, ct)));
+    {
+        var item = await _inventory.GetAsync(CurrentUser.GetShopId(User), id, ct);
+        return Ok(Envelope.Ok(CurrentUser.HasPermission(User, Permissions.InventoryManage) ? item : RedactCost(item)));
+    }
+
+    private static InventoryItemResponse RedactCost(InventoryItemResponse i) => i with { UnitCost = null, UnitCostCurrency = null };
 
     /// <summary>Exact lookup by barcode or SKU (barcode scanner / camera).</summary>
     [HttpGet("by-code/{code}")]
     public async Task<ActionResult<ApiResponse<InventoryItemResponse>>> ByCode(string code, CancellationToken ct)
-        => Ok(Envelope.Ok(await _inventory.FindByCodeAsync(CurrentUser.GetShopId(User), code, ct)));
+    {
+        var item = await _inventory.FindByCodeAsync(CurrentUser.GetShopId(User), code, ct);
+        return Ok(Envelope.Ok(CurrentUser.HasPermission(User, Permissions.InventoryManage) ? item : RedactCost(item)));
+    }
 
     [HttpPost]
     [Authorize(Policy = Policies.InventoryManage)]

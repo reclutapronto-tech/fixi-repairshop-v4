@@ -175,10 +175,10 @@ export function OrderDetailPage() {
           </section>
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 text-sm">
             <span className="text-slate-500">Seguimiento del cliente:</span>
-            <a href={o.trackingUrl} target="_blank" rel="noreferrer" className="text-brand-700 hover:underline">
+            <a href={o.trackingUrl ?? '#'} target="_blank" rel="noreferrer" className="text-brand-700 hover:underline">
               abrir
             </a>
-            <Button size="sm" variant="ghost" onClick={() => copy(o.trackingUrl, 'Link')}>
+            <Button size="sm" variant="ghost" onClick={() => copy(o.trackingUrl ?? '', 'Enlace')}>
               Copiar enlace
             </Button>
             {can('orders.manage') ? (
@@ -384,7 +384,7 @@ function EditIssueDialog({ order, onClose }: { order: RepairOrder; onClose: () =
   const [category, setCategory] = useState(order.issueCategory ?? '')
   const [warrantyDays, setWarrantyDays] = useState(order.warrantyDays ? String(order.warrantyDays) : '')
   const save = useMutation({
-    mutationFn: () => ordersApi.update(order.id, { issueDescription: issue.trim(), notes: notes.trim() || null, issueCategory: category || null, warrantyDays: warrantyDays ? Number(warrantyDays) : null }),
+    mutationFn: () => ordersApi.update(order.id, { issueDescription: issue.trim(), notes: notes.trim() || null, issueCategory: category || null, warrantyDays: warrantyDays ? Number(warrantyDays) : null, version: order.updatedAtUtc }),
     onSuccess: () => {
       toast.success('Orden actualizada')
       refresh()
@@ -392,14 +392,19 @@ function EditIssueDialog({ order, onClose }: { order: RepairOrder; onClose: () =
     },
     onError: (err) => toast.error(errorMessage(err)),
   })
+  const dirty = issue !== order.issueDescription || notes !== (order.notes ?? '') || category !== (order.issueCategory ?? '') || warrantyDays !== (order.warrantyDays ? String(order.warrantyDays) : '')
+  const tryClose = () => {
+    if (dirty && !window.confirm('Tienes cambios sin guardar en esta orden. ¿Cerrar y perderlos?')) return
+    onClose()
+  }
   return (
     <Modal
       open
-      onClose={onClose}
+      onClose={tryClose}
       title="Editar orden"
       footer={
         <>
-          <Button onClick={onClose}>Cancelar</Button>
+          <Button onClick={tryClose}>Cancelar</Button>
           <Button variant="primary" loading={save.isPending} disabled={issue.trim().length < 5} onClick={() => save.mutate()}>
             Guardar
           </Button>

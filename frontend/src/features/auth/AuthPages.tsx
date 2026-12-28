@@ -121,7 +121,7 @@ export function LoginPage() {
           <span>Administra tu taller desde el celular.</span>
         </div>
         <a href="/downloads/fixi-android.apk" download>
-          Descargar APK 5.0.2
+          Descargar APK 5.0.3
         </a>
         <span>Si ya tenías la app anterior, desinstálala una vez e instala esta; tu cuenta y tus datos están en el servidor.</span>
       </aside>

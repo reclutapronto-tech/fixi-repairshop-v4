@@ -20,7 +20,7 @@ public sealed class ImportService
     {
         ["name"] = new[] { "nombre", "name", "cliente", "fullname", "nombre y apellido", "apellido y nombre", "razon social" },
         ["phone"] = new[] { "telefono", "phone", "celular", "whatsapp", "tel", "movil" },
-        ["email"] = new[] { "email", "mail", "correo", "e-mail" },
+        ["email"] = new[] { "email", "mail", "correo", "e-mail", "correo electronico", "correo electrónico" },
         ["notes"] = new[] { "notas", "notes", "observaciones", "comentarios" },
         ["document"] = new[] { "dni", "cuit", "cuil", "documento", "document" },
         ["address"] = new[] { "direccion", "address", "domicilio" },
@@ -35,8 +35,8 @@ public sealed class ImportService
         ["cost"] = new[] { "costo", "cost", "precio costo", "precio de costo" },
         ["price"] = new[] { "precio", "price", "precio venta", "precio de venta", "pvp" },
         ["currency"] = new[] { "moneda", "currency" },
-        ["min"] = new[] { "minimo", "stock minimo", "min", "min stock", "punto de pedido" },
-        ["barcode"] = new[] { "codigo de barras", "barcode", "ean", "upc" },
+        ["min"] = new[] { "minimo", "stock minimo", "existencias minimas", "min", "min stock", "punto de pedido" },
+        ["barcode"] = new[] { "codigo de barras", "codigo barras", "barcode", "ean", "upc" },
         ["category"] = new[] { "categoria", "category", "rubro" },
         ["sellable"] = new[] { "vendible", "sellable", "venta mostrador" },
         ["location"] = new[] { "ubicacion", "location", "deposito" }
@@ -77,11 +77,11 @@ public sealed class ImportService
     public async Task<ImportResult> ImportCustomersAsync(Guid shopId, Stream content, string fileName, bool dryRun, Actor actor, CancellationToken ct)
     {
         var rows = Read(content, fileName);
-        var map = MapColumns(rows, CustomerColumns);
+        var errors = new List<ImportError>();
+        var map = MapColumns(rows, CustomerColumns, errors);
         Require(map, "name", "phone");
 
         var now = _clock.UtcNow;
-        var errors = new List<ImportError>();
         var seenKeys = new HashSet<string>();
         int created = 0, skipped = 0;
 
@@ -131,12 +131,12 @@ public sealed class ImportService
     public async Task<ImportResult> ImportInventoryAsync(Guid shopId, Stream content, string fileName, bool dryRun, bool updateExisting, Actor actor, CancellationToken ct)
     {
         var rows = Read(content, fileName);
-        var map = MapColumns(rows, InventoryColumns);
+        var errors = new List<ImportError>();
+        var map = MapColumns(rows, InventoryColumns, errors);
         Require(map, "sku", "name");
 
         var shop = await _shops.GetByIdAsync(shopId, ct) ?? throw new NotFoundException("Sucursal no encontrada.");
         var now = _clock.UtcNow;
-        var errors = new List<ImportError>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int created = 0, updated = 0, skipped = 0;
 
@@ -237,7 +237,7 @@ public sealed class ImportService
         return rows;
     }
 
-    private static Dictionary<string, string> MapColumns(IReadOnlyList<IReadOnlyDictionary<string, string>> rows, Dictionary<string, string[]> synonyms)
+    private static Dictionary<string, string> MapColumns(IReadOnlyList<IReadOnlyDictionary<string, string>> rows, Dictionary<string, string[]> synonyms, List<ImportError>? warnings = null)
     {
         var headers = rows.SelectMany(r => r.Keys).Distinct().ToList();
         var map = new Dictionary<string, string>();
@@ -246,6 +246,9 @@ public sealed class ImportService
             var header = headers.FirstOrDefault(h => names.Contains(Normalize(h)));
             if (header is not null) map[field] = header;
         }
+        if (warnings is not null)
+            foreach (var h in headers.Where(h => !map.Values.Contains(h) && !string.IsNullOrWhiteSpace(h)))
+                warnings.Add(new ImportError(1, $"Columna no reconocida: \"{h}\" (se ignorará; revisa el encabezado si esperabas importarla)."));
         return map;
     }
 

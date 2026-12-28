@@ -157,6 +157,7 @@ export function CustomersPage() {
       {creating ? (
         <Drawer open onClose={() => closeCreate()} title="Nuevo cliente">
           <CustomerForm
+            draftKey="fixi-draft-new-customer"
             initial={emptyCustomer()}
             submitLabel="Crear cliente"
             onCancel={() => closeCreate()}

@@ -18,6 +18,8 @@ import { emptyCustomer, emptyDevice } from '../customers/model'
 
 type Step = 'customer' | 'device' | 'issue' | 'done'
 
+const DRAFT_KEY = 'fixi-draft-new-order'
+
 const CHECKS: { key: keyof ReceptionChecklist; label: string }[] = [
   { key: 'chargingOk', label: 'Carga' },
   { key: 'screenOk', label: 'Pantalla / táctil' },
@@ -75,10 +77,52 @@ export function NewOrderPage() {
   // Manual send from the shop's own WhatsApp: always offered when the phone is
   // valid, unlike the automatic received message, which respects opt-in.
   const trackingMessageUrl = order
-    ? trackingWhatsAppUrl(customer?.whatsAppNumber, order.customerName, order.code, order.trackingUrl)
+    ? trackingWhatsAppUrl(customer?.whatsAppNumber, order.customerName, order.code, order.trackingUrl ?? '')
     : null
 
+  const [draftRestored, setDraftRestored] = useState(false)
   const presetCustomerId = params.get('customerId')
+
+  useEffect(() => {
+    if (presetCustomerId) return
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY)
+      if (!raw) return
+      const d = JSON.parse(raw)
+      if (d.customer) setCustomer(d.customer)
+      if (d.device) setDevice(d.device)
+      if (d.issue) setIssue(d.issue)
+      if (d.category) setCategory(d.category)
+      if (d.notes) setNotes(d.notes)
+      if (d.priority) setPriority(d.priority)
+      if (d.promised) setPromised(d.promised)
+      if (d.technicianId) setTechnicianId(d.technicianId)
+      if (d.agreedPrice) setAgreedPrice(d.agreedPrice)
+      if (d.checks) setChecks(d.checks)
+      if (d.cloudLock) setCloudLock(d.cloudLock)
+      if (d.battery) setBattery(d.battery)
+      if (d.cosmetic) setCosmetic(d.cosmetic)
+      if (d.powersOn !== undefined) setPowersOn(d.powersOn)
+      setStep(d.customer && d.device ? 'issue' : d.customer ? 'device' : 'customer')
+      setDraftRestored(true)
+    } catch { /* ignore broken draft */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    if (step === 'done') return
+    const hasContent = customer || device || issue || notes || category || agreedPrice || cosmetic
+    try {
+      if (!hasContent) localStorage.removeItem(DRAFT_KEY)
+      else localStorage.setItem(DRAFT_KEY, JSON.stringify({ customer, device, issue, category, notes, priority, promised, technicianId, agreedPrice, checks, cloudLock, battery, cosmetic, powersOn }))
+    } catch { /* storage unavailable */ }
+  }, [customer, device, issue, category, notes, priority, promised, technicianId, agreedPrice, checks, cloudLock, battery, cosmetic, powersOn, step])
+
+  function discardDraft() {
+    try { localStorage.removeItem(DRAFT_KEY); localStorage.removeItem('fixi-draft-new-customer') } catch { /* ignore */ }
+    setCustomer(null); setDevice(null); setIssue(''); setCategory(''); setNotes(''); setAgreedPrice('')
+    setChecks({}); setBattery(''); setCosmetic(''); setPowersOn(null); setStep('customer'); setDraftRestored(false)
+  }
   useEffect(() => {
     if (!presetCustomerId) return
     let cancelled = false
@@ -168,6 +212,7 @@ export function NewOrderPage() {
         }
       }
 
+      try { localStorage.removeItem(DRAFT_KEY) } catch { /* ignore */ }
       setOrder(created)
       setStep('done')
       void queryClient.invalidateQueries({ queryKey: ['orders'] })
@@ -191,6 +236,14 @@ export function NewOrderPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader title="Nueva orden de reparación" subtitle="Registra el estado del equipo al recibirlo. La firma de recepción es opcional." />
+      {draftRestored && step !== 'done' ? (
+        <Alert tone="amber" className="mb-4" title="Borrador recuperado">
+          Recuperamos lo que habías escrito en esta orden sin guardar.{' '}
+          <button type="button" className="inline-flex min-h-[44px] items-center font-medium underline" onClick={discardDraft}>
+            Descartar borrador
+          </button>
+        </Alert>
+      ) : null}
       <ol className="fx-stepper mb-5 flex gap-2 text-sm" aria-label="Pasos">
         {steps.map((s) => (
           <li key={s.id} className={cn('flex-1 rounded-lg border px-3 py-2 text-center', s.id === step ? 'border-brand-500 bg-brand-50 font-medium text-brand-800' : 'border-slate-200 bg-white text-slate-500')} aria-current={s.id === step ? 'step' : undefined}>
@@ -204,6 +257,7 @@ export function NewOrderPage() {
           {creatingCustomer ? (
             <CustomerForm
               compact
+              draftKey="fixi-draft-new-customer"
               initial={emptyCustomer()}
               submitLabel="Crear cliente y seguir"
               onCancel={() => setCreatingCustomer(false)}
@@ -473,7 +527,7 @@ export function NewOrderPage() {
             </div>
             <p className="text-xs text-slate-500">
               Enlace de seguimiento para el cliente:{' '}
-              <a href={order.trackingUrl} target="_blank" rel="noreferrer" className="break-all text-brand-700 underline">
+              <a href={order.trackingUrl ?? '#'} target="_blank" rel="noreferrer" className="break-all text-brand-700 underline">
                 {order.trackingUrl}
               </a>
             </p>

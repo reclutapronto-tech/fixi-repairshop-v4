@@ -92,7 +92,7 @@ export const ordersApi = {
   board: (params: { q?: string; technicianId?: T.Guid; mine?: boolean }) => get<T.OrderBoard>('/orders/board', params),
   get: (id: T.Guid) => get<T.RepairOrder>(`/orders/${id}`),
   create: (body: T.CreateOrderInput, idempotencyKey = newIdempotencyKey()) => post<T.RepairOrder>('/orders', body, { idempotencyKey }),
-  update: (id: T.Guid, body: { issueDescription: string; notes?: string | null; issueCategory?: string | null; warrantyDays?: number | null }) =>
+  update: (id: T.Guid, body: { issueDescription: string; notes?: string | null; issueCategory?: string | null; warrantyDays?: number | null; version?: string | null }) =>
     put<T.RepairOrder>(`/orders/${id}`, body),
   remove: (id: T.Guid) => del(`/orders/${id}`),
   plan: (id: T.Guid, body: { assignedTechnicianId?: T.Guid | null; priority: T.Priority; promisedAtUtc?: string | null }) => put<T.RepairOrder>(`/orders/${id}/plan`, body),

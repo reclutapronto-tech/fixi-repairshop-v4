@@ -581,8 +581,8 @@ a:focus-visible,
 
 .fixi-icon-button {
   display: grid;
-  width: 35px;
-  height: 35px;
+  width: 44px;
+  height: 44px;
   place-items: center;
   border: 1px solid var(--fx-line);
   border-radius: 9px;

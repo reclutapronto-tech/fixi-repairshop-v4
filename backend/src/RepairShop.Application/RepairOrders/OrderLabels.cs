@@ -30,11 +30,11 @@ public static class OrderLabels
     public static string Quote(QuoteStatus s) => s switch
     {
         QuoteStatus.Draft => "Borrador",
-        QuoteStatus.Sent => "Enviado",
-        QuoteStatus.Approved => "Aprobado",
-        QuoteStatus.Rejected => "Rechazado",
-        QuoteStatus.Expired => "Vencido",
-        QuoteStatus.Superseded => "Reemplazado",
+        QuoteStatus.Sent => "Enviada",
+        QuoteStatus.Approved => "Aprobada",
+        QuoteStatus.Rejected => "Rechazada",
+        QuoteStatus.Expired => "Vencida",
+        QuoteStatus.Superseded => "Reemplazada",
         _ => s.ToString()
     };
 

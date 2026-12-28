@@ -174,12 +174,12 @@ public sealed class QuestPdfRenderer : IPdfRenderer
                 if (m.Device is not null) x.Item().Text(m.Device).FontColor(Muted);
                 x.Item().Text($"Medio de pago: {m.Method}{(m.Reference is null ? "" : $" · Ref: {m.Reference}")}");
             }));
-            col.Item().AlignRight().Text($"{(m.IsRefund ? "-" : "")}{Money(m.Amount)} {m.Currency}").FontSize(20).Bold();
+            col.Item().AlignRight().Text($"{(m.IsRefund ? "-" : "")}{Money(m.Amount, m.Currency)} {m.Currency}").FontSize(20).Bold();
             col.Item().AlignRight().Width(260).Column(x =>
             {
-                Pair(x, "Total de la orden", $"{Money(m.OrderTotal)} {m.Currency}");
-                Pair(x, "Pagado a la fecha", $"{Money(m.Paid)} {m.Currency}");
-                Pair(x, "Saldo pendiente", $"{Money(m.Balance)} {m.Currency}", bold: true);
+                Pair(x, "Total de la orden", $"{Money(m.OrderTotal, m.Currency)} {m.Currency}");
+                Pair(x, "Pagado a la fecha", $"{Money(m.Paid, m.Currency)} {m.Currency}");
+                Pair(x, "Saldo pendiente", $"{Money(m.Balance, m.Currency)} {m.Currency}", bold: true);
             });
             col.Item().PaddingTop(20).Text("Documento no válido como factura.").FontSize(8).FontColor(Muted);
         });
@@ -216,11 +216,11 @@ public sealed class QuestPdfRenderer : IPdfRenderer
                 });
             }
             col.Item().LineHorizontal(0.5f);
-            col.Item().Row(r => { r.RelativeItem().Text("Subtotal"); r.AutoItem().Text(Money(m.Subtotal)); });
-            if (m.Discount > 0) col.Item().Row(r => { r.RelativeItem().Text("Descuento"); r.AutoItem().Text($"-{Money(m.Discount)}"); });
-            col.Item().Row(r => { r.RelativeItem().Text("TOTAL").Bold().FontSize(11); r.AutoItem().Text($"{Money(m.Total)} {m.Currency}").Bold().FontSize(11); });
+            col.Item().Row(r => { r.RelativeItem().Text("Subtotal"); r.AutoItem().Text(Money(m.Subtotal, m.Currency)); });
+            if (m.Discount > 0) col.Item().Row(r => { r.RelativeItem().Text("Descuento"); r.AutoItem().Text($"-{Money(m.Discount, m.Currency)}"); });
+            col.Item().Row(r => { r.RelativeItem().Text("TOTAL").Bold().FontSize(11); r.AutoItem().Text($"{Money(m.Total, m.Currency)} {m.Currency}").Bold().FontSize(11); });
             foreach (var p in m.Payments) col.Item().Row(r => { r.RelativeItem().Text(p.Label); r.AutoItem().Text(p.Value); });
-            if (m.Change > 0) col.Item().Row(r => { r.RelativeItem().Text("Vuelto"); r.AutoItem().Text(Money(m.Change)); });
+            if (m.Change > 0) col.Item().Row(r => { r.RelativeItem().Text("Cambio"); r.AutoItem().Text(Money(m.Change, m.Currency)); });
             col.Item().LineHorizontal(0.5f);
             if (m.CashierName is not null) col.Item().Text($"Atendió: {m.CashierName}").FontColor(Muted);
             foreach (var f in m.Footer) col.Item().AlignCenter().Text(f).FontSize(7).FontColor(Muted);
@@ -352,10 +352,10 @@ public sealed class QuestPdfRenderer : IPdfRenderer
             {
                 if (m.Vat > 0)
                 {
-                    Pair(x, "Importe neto gravado", Money(m.Net));
-                    Pair(x, "IVA 21%", Money(m.Vat));
+                    Pair(x, "Importe neto gravado", Money(m.Net, "ARS"));
+                    Pair(x, "IVA 21%", Money(m.Vat, "ARS"));
                 }
-                Pair(x, "Importe total", $"$ {Money(m.Total)}", bold: true);
+                Pair(x, "Importe total", "$ " + Money(m.Total, "ARS"), bold: true);
             });
             col.Item().Row(row =>
             {
@@ -391,7 +391,7 @@ public sealed class QuestPdfRenderer : IPdfRenderer
             {
                 x.Item().Text($"Apertura: {m.OpenedAtLocal:dd/MM/yyyy HH:mm} por {m.OpenedBy}");
                 if (m.ClosedAtLocal is not null) x.Item().Text($"Cierre: {m.ClosedAtLocal:dd/MM/yyyy HH:mm} por {m.ClosedBy}");
-                x.Item().Text($"Fondo inicial: {Money(m.OpeningCash)} {m.Currency}");
+                x.Item().Text($"Fondo inicial: {Money(m.OpeningCash, m.Currency)} {m.Currency}");
             }));
             col.Item().Table(t =>
             {
@@ -497,9 +497,9 @@ public sealed class QuestPdfRenderer : IPdfRenderer
     private static void Totals(IContainer c, decimal subtotal, decimal discount, decimal total, string currency)
         => c.Column(x =>
         {
-            Pair(x, "Subtotal", Money(subtotal));
-            if (discount > 0) Pair(x, "Descuento", $"-{Money(discount)}");
-            Pair(x, "Total", $"{Money(total)} {currency}", bold: true);
+            Pair(x, "Subtotal", Money(subtotal, currency));
+            if (discount > 0) Pair(x, "Descuento", $"-{Money(discount, currency)}");
+            Pair(x, "Total", $"{Money(total, currency)} {currency}", bold: true);
         });
 
     private static void Pair(ColumnDescriptor x, string label, string value, bool bold = false)
@@ -530,13 +530,14 @@ public sealed class QuestPdfRenderer : IPdfRenderer
         => c.AlignCenter().Text(t =>
         {
             t.DefaultTextStyle(x => x.FontSize(7).FontColor(Muted));
-            t.Span("Generado con RepairShop · Página ");
+            t.Span("Generado con Fixi · Página ");
             t.CurrentPageNumber();
             t.Span(" de ");
             t.TotalPages();
         });
 
-    private static string Money(decimal amount) => amount.ToString("#,0.00", Ar);
+    private static string Money(decimal amount, string? currency = null)
+        => currency == "ARS" ? amount.ToString("#,0.00", Ar) : amount.ToString("N2", CultureInfo.InvariantCulture);
 
     public static byte[] Qr(string text)
     {

@@ -188,7 +188,7 @@ public sealed class Shop
 
         googleReviewUrl = Clean(googleReviewUrl, 500);
         if (googleReviewUrl is not null && !googleReviewUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-            throw new DomainException("El link de reseñas de Google debe empezar con https://");
+            throw new DomainException("El enlace de reseñas de Google debe empezar con https://");
 
         DefaultWarrantyDays = defaultWarrantyDays;
         QuoteValidityDays = quoteValidityDays;

@@ -47,7 +47,8 @@ public sealed record CustomerUpdateRequest(
     string? Address = null,
     string? Tags = null,
     bool NotificationsOptIn = false,
-    bool MarketingOptIn = false
+    bool MarketingOptIn = false,
+    DateTime? Version = null
 );
 
 public sealed record DuplicateCustomerResponse(Guid Id, string FullName, string Phone, string? Email, DateTime CreatedAtUtc, int Devices, int Orders);

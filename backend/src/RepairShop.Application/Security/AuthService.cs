@@ -11,9 +11,6 @@ namespace RepairShop.Application.Security;
 
 public sealed class AuthService
 {
-    // Concurrent refreshes (two tabs) within this window are not treated as token theft.
-    private static readonly TimeSpan RotationGracePeriod = TimeSpan.FromSeconds(30);
-
     private readonly IUserRepository _users;
     private readonly IShopRepository _shops;
     private readonly IUserShopAccessRepository _access;
@@ -56,7 +53,7 @@ public sealed class AuthService
     {
         var user = await _users.GetByEmailAsync(req.Email, ct);
         if (user is null || !user.IsActive || user.HasPendingInvitation || !_hasher.Verify(req.Password, user.PasswordHash))
-            throw new UnauthorizedException("Email o contraseña incorrectos.");
+            throw new UnauthorizedException("Correo o contraseña incorrectos.");
 
         var shops = await GetAccessibleShopsAsync(user, ct);
         var target = shops.FirstOrDefault(s => s.IsHome) ?? shops.FirstOrDefault()
@@ -73,14 +70,12 @@ public sealed class AuthService
 
         if (token.RevokedAtUtc is not null)
         {
-            var benignRace = token.ReplacedByTokenId is not null && token.RevokedAtUtc > now - RotationGracePeriod;
-            if (!benignRace)
-            {
-                // A rotated token was reused: assume theft and kill the whole session family.
-                if (token.ReplacedByTokenId is not null) await RevokeFamilyAsync(token, "reuse_detected", now, ct);
-                await _uow.SaveChangesAsync(ct);
-                throw new UnauthorizedException("La sesión expiró. Vuelve a iniciar sesión.");
-            }
+            // A rotated (or revoked) refresh token was presented again: assume theft and kill
+            // the whole session family, including the current token. No grace window: the web
+            // client single-flights refreshes, so a replay is never a benign race.
+            if (token.ReplacedByTokenId is not null) await RevokeFamilyAsync(token, "reuse_detected", now, ct);
+            await _uow.SaveChangesAsync(ct);
+            throw new UnauthorizedException("La sesión expiró. Vuelve a iniciar sesión.");
         }
         else if (token.ExpiresAtUtc <= now)
         {
@@ -177,7 +172,7 @@ public sealed class AuthService
         user.SetPendingToken(user.HasPendingInvitation ? UserTokenPurpose.Invitation : UserTokenPurpose.PasswordReset, TokenHasher.Hash(raw), now.AddHours(2), now);
 
         var link = user.HasPendingInvitation ? _links.Invitation(raw) : _links.PasswordReset(raw);
-        var body = $"Hola {user.DisplayName},\n\nRecibimos un pedido para restablecer tu contraseña de Fixi.\n" +
+        var body = $"Hola {user.DisplayName},\n\nRecibimos una solicitud para restablecer tu contraseña de Fixi.\n" +
                    $"Ingresa a este enlace (vence en 2 horas):\n{link}\n\nSi no fuiste tú, ignora este mensaje.";
         var item = new NotificationOutboxItem(user.ShopId, NotificationChannel.Email, user.Email, "Restablecer contraseña", body,
             OutboxStatus.Pending, $"user:{user.Id}:reset:{now:yyyyMMddHHmmss}", "user", user.Id, now);
@@ -198,7 +193,7 @@ public sealed class AuthService
         var now = _clock.UtcNow;
         var user = await FindUserByPendingTokenAsync(req.Token, ct);
         if (!user.IsPendingTokenValid(UserTokenPurpose.PasswordReset, TokenHasher.Hash(req.Token), now))
-            throw new DomainException("El link para restablecer la contraseña es inválido o venció.");
+            throw new DomainException("El enlace para restablecer la contraseña es inválido o venció.");
 
         PasswordPolicy.Validate(req.NewPassword);
         user.ChangePassword(_hasher.Hash(req.NewPassword), now);
@@ -212,7 +207,7 @@ public sealed class AuthService
         var now = _clock.UtcNow;
         var user = await FindUserByPendingTokenAsync(req.Token, ct);
         if (!user.IsPendingTokenValid(UserTokenPurpose.Invitation, TokenHasher.Hash(req.Token), now))
-            throw new DomainException("La invitación es inválida o venció. Pedile al administrador que te envíe una nueva.");
+            throw new DomainException("La invitación es inválida o venció. Pídele al administrador que te envíe una nueva.");
         if (!user.IsActive) throw new DomainException("Tu usuario está desactivado.");
 
         PasswordPolicy.Validate(req.Password);
@@ -238,9 +233,9 @@ public sealed class AuthService
 
     public async Task VerifyEmailAsync(string? rawToken, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(rawToken)) throw new DomainException("El link es inválido.");
+        if (string.IsNullOrWhiteSpace(rawToken)) throw new DomainException("El enlace es inválido.");
         var user = await _users.GetByEmailVerificationTokenHashAsync(TokenHasher.Hash(rawToken), ct)
-                   ?? throw new DomainException("El link es inválido o ya fue usado.");
+                   ?? throw new DomainException("El enlace es inválido o ya fue usado.");
         user.VerifyEmail(TokenHasher.Hash(rawToken), _clock.UtcNow);
         await _uow.SaveChangesAsync(ct);
     }
@@ -334,9 +329,9 @@ public sealed class AuthService
 
     private async Task<AppUser> FindUserByPendingTokenAsync(string? rawToken, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(rawToken)) throw new DomainException("El link es inválido.");
+        if (string.IsNullOrWhiteSpace(rawToken)) throw new DomainException("El enlace es inválido.");
         return await _users.GetByPendingTokenHashAsync(TokenHasher.Hash(rawToken), ct)
-               ?? throw new DomainException("El link es inválido o ya fue usado.");
+               ?? throw new DomainException("El enlace es inválido o ya fue usado.");
     }
 
     private static UserResponse ToUserResponse(AppUser user, ShopAccessInfo shop, Shop? shopEntity)

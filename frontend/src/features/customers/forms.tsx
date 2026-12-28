@@ -10,9 +10,10 @@ import { DOCUMENT_TYPE, TAX_CONDITION } from '../../lib/labels'
 import { isValidImei } from './model'
 
 /** Customer form with live duplicate detection by phone (any format). */
-export function CustomerForm({ initial, customerId, submitLabel = 'Guardar', onSubmit, onCancel, onUseExisting, onDirtyChange, compact }: {
+export function CustomerForm({ initial, customerId, submitLabel = 'Guardar', onSubmit, onCancel, onUseExisting, onDirtyChange, compact, draftKey }: {
   initial: CustomerInput
   customerId?: string
+  draftKey?: string
   submitLabel?: string
   onSubmit: (input: CustomerInput) => Promise<void>
   onCancel?: () => void
@@ -21,7 +22,15 @@ export function CustomerForm({ initial, customerId, submitLabel = 'Guardar', onS
   compact?: boolean
 }) {
   const fiscalArgentina = useShopSettings().data?.country === 'AR'
-  const [v, setV] = useState<CustomerInput>(initial)
+  const [v, setV] = useState<CustomerInput>(() => {
+    if (draftKey && !customerId) {
+      try {
+        const raw = localStorage.getItem(draftKey)
+        if (raw) return { ...initial, ...JSON.parse(raw) }
+      } catch { /* ignore broken draft */ }
+    }
+    return initial
+  })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -38,6 +47,14 @@ export function CustomerForm({ initial, customerId, submitLabel = 'Guardar', onS
     onDirtyChange?.(JSON.stringify(v) !== initialSnapshot.current)
   }, [v, onDirtyChange])
 
+  useEffect(() => {
+    if (!draftKey || customerId) return
+    try {
+      if (JSON.stringify(v) === initialSnapshot.current) localStorage.removeItem(draftKey)
+      else localStorage.setItem(draftKey, JSON.stringify(v))
+    } catch { /* storage unavailable */ }
+  }, [v, draftKey, customerId])
+
   async function submit(e: FormEvent) {
     e.preventDefault()
     setErrors({})
@@ -52,6 +69,7 @@ export function CustomerForm({ initial, customerId, submitLabel = 'Guardar', onS
         address: v.address?.trim() || null,
         tags: v.tags?.trim() || null,
       })
+      if (draftKey) { try { localStorage.removeItem(draftKey) } catch { /* ignore */ } }
     } catch (err) {
       setErrors(fieldErrors(err))
       setError(errorMessage(err))
@@ -64,10 +82,10 @@ export function CustomerForm({ initial, customerId, submitLabel = 'Guardar', onS
     <form onSubmit={submit} className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Nombre y apellido" required error={errors.fullName}>
-          <Input value={v.fullName} onChange={(e) => set('fullName', e.target.value)} autoFocus />
+          <Input value={v.fullName} onChange={(e) => set('fullName', e.target.value)} autoFocus autoComplete="name" />
         </Field>
         <Field label="Teléfono / WhatsApp" required error={errors.phone} hint="A 10 dígitos, ej: 81 1234 5678">
-          <Input type="tel" value={v.phone} onChange={(e) => set('phone', e.target.value)} />
+          <Input type="tel" value={v.phone} onChange={(e) => set('phone', e.target.value)} autoComplete="tel" />
         </Field>
       </div>
 
@@ -91,7 +109,7 @@ export function CustomerForm({ initial, customerId, submitLabel = 'Guardar', onS
       ) : null}
 
       <Field label="Correo electrónico" error={errors.email}>
-        <Input type="email" value={v.email ?? ''} onChange={(e) => set('email', e.target.value)} />
+        <Input type="email" value={v.email ?? ''} onChange={(e) => set('email', e.target.value)} autoComplete="email" />
       </Field>
 
       {!compact ? (

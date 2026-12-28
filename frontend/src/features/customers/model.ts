@@ -29,6 +29,7 @@ export function customerToInput(c: Customer): CustomerInput {
     tags: c.tags ?? '',
     notificationsOptIn: c.notificationsOptIn,
     marketingOptIn: c.marketingOptIn,
+    version: c.updatedAtUtc ?? null,
   }
 }
 

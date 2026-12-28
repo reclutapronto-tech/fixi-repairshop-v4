@@ -7,6 +7,7 @@ using RepairShop.Application.Contracts;
 using RepairShop.Application.Inventory;
 using RepairShop.Application.Notifications;
 using RepairShop.Application.RepairOrders;
+using RepairShop.Application.Security;
 
 namespace RepairShop.Api.Controllers;
 
@@ -24,7 +25,12 @@ public sealed class OrderRecordsController : ControllerBase
 
     [HttpGet("notes")]
     public async Task<ActionResult<ApiResponse<List<RepairOrderNoteResponse>>>> Notes(Guid orderId, CancellationToken ct)
-        => Ok(Envelope.Ok(await _records.ListNotesAsync(CurrentUser.GetShopId(User), orderId, ct)));
+    {
+        var notes = await _records.ListNotesAsync(CurrentUser.GetShopId(User), orderId, ct);
+        if (!CurrentUser.HasPermission(User, Permissions.OrdersWork))
+            notes = notes.Where(n => n.IsPublic).ToList();
+        return Ok(Envelope.Ok(notes));
+    }
 
     [HttpPost("notes")]
     [Authorize(Policy = Policies.OrdersWork)]

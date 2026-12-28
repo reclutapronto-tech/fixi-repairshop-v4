@@ -28,7 +28,7 @@ export function SubscriptionBanner() {
   if (!showSubscription && !showEmail) return null
 
   const plansLink = isAdmin ? (
-    <Link to="/billing" className="font-medium underline">
+    <Link to="/billing" className="inline-flex min-h-[44px] items-center font-medium underline">
       Elegir un plan
     </Link>
   ) : (

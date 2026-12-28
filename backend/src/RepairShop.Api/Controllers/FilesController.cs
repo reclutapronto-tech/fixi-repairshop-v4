@@ -24,7 +24,7 @@ public sealed class FilesController : ControllerBase
         FileDownload download;
         if (exp is not null && sig is not null)
         {
-            if (!signer.Validate(id, exp.Value, sig)) throw new ForbiddenException("El link del archivo venció. Recarga la página.");
+            if (!signer.Validate(id, exp.Value, sig)) throw new ForbiddenException("El enlace del archivo venció. Recarga la página.");
             download = string.Equals(variant, "thumbnail", StringComparison.OrdinalIgnoreCase)
                 ? await files.OpenThumbnailAnyShopAsync(id, ct)
                 : await files.OpenAnyShopAsync(id, ct);

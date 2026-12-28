@@ -16,6 +16,8 @@ public interface IRepairOrderRepository
     Task<List<RepairOrder>> ListForJobsAsync(RepairOrderStatus status, DateTime? readyBeforeUtc, DateTime? deliveredAfterUtc, DateTime? deliveredBeforeUtc, int take, CancellationToken ct);
 
     Task<bool> HasWarrantyClaimsAsync(Guid shopId, Guid orderId, CancellationToken ct);
+    /// <summary>True when a warranty re-entry of this order is still open (not delivered/cancelled).</summary>
+    Task<bool> HasOpenWarrantyClaimAsync(Guid shopId, Guid orderId, CancellationToken ct);
     Task AddAsync(RepairOrder order, CancellationToken ct);
     Task RemoveAsync(RepairOrder order, CancellationToken ct);
 }

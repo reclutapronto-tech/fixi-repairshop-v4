@@ -217,6 +217,7 @@ export interface CustomerInput {
   tags?: string | null
   notificationsOptIn?: boolean
   marketingOptIn?: boolean
+  version?: string | null
 }
 
 export interface DuplicateCustomer {
@@ -356,7 +357,7 @@ export interface RepairOrder {
   receptionSignedByName?: string | null
   hasDeliverySignature: boolean
   deliverySignedByName?: string | null
-  trackingUrl: string
+  trackingUrl: string | null
   allowedNextStatuses: OrderStatus[]
   photosCount: number
   customerNotificationsOptIn: boolean
@@ -918,6 +919,7 @@ export interface CashSession {
   closingNotes?: string | null
   summary: CashSummaryLine[]
   movements?: CashMovement[] | null
+  movementsTotal?: number
 }
 
 // ===== Payments / fiscal / currency =====
@@ -986,7 +988,7 @@ export interface DashboardSummary {
   readyOrders: number
   deliveredOrders: number
   cancelledOrders: number
-  totalPaymentsAmount: number
+  totalPaymentsAmount: number | null
   paymentsCurrency?: string | null
   generatedAtUtc: IsoDate
   statusCounts?: Record<string, number> | null

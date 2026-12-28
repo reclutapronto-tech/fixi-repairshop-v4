@@ -74,9 +74,13 @@ public sealed class CustomerService
     {
         var now = _clock.UtcNow;
         var c = await RequireAsync(shopId, id, ct);
+        if (req.Version is not null && req.Version.Value != c.UpdatedAtUtc)
+            throw new ConflictException("Alguien más guardó cambios en este cliente mientras lo editabas. Recarga la pantalla para ver la versión actual y vuelve a intentarlo.");
+        var before = new { c.FullName, c.Phone, c.Email };
         c.Update(req.FullName, req.Phone, req.Notes, now);
         Apply(c, req.Email, req.Address, req.Tags, req.DocumentType, req.DocumentNumber, req.TaxCondition, req.NotificationsOptIn, req.MarketingOptIn, now);
-        await _audit.AddAsync(shopId, EntityType, c.Id, "customer_updated", actor, null, ct);
+        await _audit.AddAsync(shopId, EntityType, c.Id, "customer_updated", actor,
+            new { before, after = new { c.FullName, c.Phone, c.Email } }, ct);
         await _uow.SaveChangesAsync(ct);
         return c.ToResponse(await CountryCodeAsync(shopId, ct));
     }

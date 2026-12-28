@@ -38,13 +38,13 @@ public sealed class CustomerRepository : ICustomerRepository
             var phoneSeq = digits.Length >= 4 ? Like.DigitsSequence(digits) : null;
 
             q = q.Where(x =>
-                EF.Functions.ILike(RepairShopDbContext.Unaccent(x.FullName), pattern)
+                EF.Functions.ILike(RepairShopDbContext.Unaccent(x.FullName) ?? "", pattern)
                 || EF.Functions.ILike(x.Phone, pattern)
                 || (phoneSeq != null && EF.Functions.ILike(x.Phone, phoneSeq))
                 || (phonePattern != null && EF.Functions.ILike(x.PhoneKey, phonePattern))
-                || (x.Email != null && EF.Functions.ILike(RepairShopDbContext.Unaccent(x.Email), pattern))
+                || (x.Email != null && EF.Functions.ILike(RepairShopDbContext.Unaccent(x.Email) ?? "", pattern))
                 || (x.DocumentNumber != null && EF.Functions.ILike(x.DocumentNumber, pattern))
-                || (x.Notes != null && EF.Functions.ILike(RepairShopDbContext.Unaccent(x.Notes), pattern)));
+                || (x.Notes != null && EF.Functions.ILike(RepairShopDbContext.Unaccent(x.Notes) ?? "", pattern)));
         }
 
         if (!string.IsNullOrWhiteSpace(options.Tag))
@@ -133,12 +133,12 @@ public sealed class DeviceRepository : IDeviceRepository
             var phonePattern = digits.Length >= 4 ? Like.Contains(digits.Length > 8 ? digits[^8..] : digits) : null;
             var phoneSeq = digits.Length >= 4 ? Like.DigitsSequence(digits) : null;
             query = query.Where(x =>
-                EF.Functions.ILike(RepairShopDbContext.Unaccent(x.Brand), p)
-                || EF.Functions.ILike(RepairShopDbContext.Unaccent(x.Model), p)
-                || (x.Label != null && EF.Functions.ILike(RepairShopDbContext.Unaccent(x.Label), p))
+                EF.Functions.ILike(RepairShopDbContext.Unaccent(x.Brand) ?? "", p)
+                || EF.Functions.ILike(RepairShopDbContext.Unaccent(x.Model) ?? "", p)
+                || (x.Label != null && EF.Functions.ILike(RepairShopDbContext.Unaccent(x.Label) ?? "", p))
                 || (x.SerialNumber != null && EF.Functions.ILike(x.SerialNumber, p))
                 || (x.Imei != null && EF.Functions.ILike(x.Imei, p))
-                || _db.Customers.Any(c => c.Id == x.CustomerId && (EF.Functions.ILike(RepairShopDbContext.Unaccent(c.FullName), p) || EF.Functions.ILike(c.Phone, p) || (phoneSeq != null && EF.Functions.ILike(c.Phone, phoneSeq))
+                || _db.Customers.Any(c => c.Id == x.CustomerId && (EF.Functions.ILike(RepairShopDbContext.Unaccent(c.FullName) ?? "", p) || EF.Functions.ILike(c.Phone, p) || (phoneSeq != null && EF.Functions.ILike(c.Phone, phoneSeq))
                     || (phonePattern != null && EF.Functions.ILike(c.PhoneKey, phonePattern)))));
         }
 

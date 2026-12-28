@@ -245,6 +245,11 @@ function OpenSession({ session, onClosed }: { session: CashSession; onClosed: (s
         </Card>
 
         <Card title="Movimientos del turno" padded={false}>
+          {(session.movementsTotal ?? 0) > (session.movements ?? []).length ? (
+            <p className="px-4 pt-3 text-xs text-slate-600">
+              Mostrando los últimos {(session.movements ?? []).length} de {session.movementsTotal} movimientos. El resumen de caja incluye todos.
+            </p>
+          ) : null}
           {(session.movements ?? []).length === 0 ? (
             <p className="p-4 text-sm text-slate-500">Todavía no hay movimientos. Las ventas y los cobros de órdenes se registran solos.</p>
           ) : (

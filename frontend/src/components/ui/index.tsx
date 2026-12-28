@@ -401,11 +401,15 @@ export function Modal({ open, onClose, title, description, children, footer, siz
   useEffect(() => {
     const dlg = ref.current
     if (!dlg) return
+    const previouslyFocused = document.activeElement as HTMLElement | null
     if (open && !dlg.open) {
       if (typeof dlg.showModal === 'function') dlg.showModal()
       else dlg.setAttribute('open', '')
     }
     if (!open && dlg.open) dlg.close()
+    return () => {
+      if (previouslyFocused && document.contains(previouslyFocused)) previouslyFocused.focus()
+    }
   }, [open])
 
   if (!open) return null
@@ -413,6 +417,8 @@ export function Modal({ open, onClose, title, description, children, footer, siz
   return (
     <dialog
       ref={ref}
+      role="dialog"
+      aria-modal="true"
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       onCancel={(e) => {
@@ -443,7 +449,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
               </p>
             ) : null}
           </div>
-          <button type="button" onClick={onClose} className="fixi-modal-close rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Cerrar">
+          <button type="button" onClick={onClose} className="fixi-modal-close grid h-11 w-11 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700" aria-label="Cerrar">
             <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg>
           </button>
         </header>

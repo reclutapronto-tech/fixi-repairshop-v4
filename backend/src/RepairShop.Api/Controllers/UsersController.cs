@@ -5,6 +5,7 @@ using RepairShop.Api.Common;
 using RepairShop.Api.Security;
 using RepairShop.Application.Admin;
 using RepairShop.Application.Contracts;
+using RepairShop.Application.Security;
 
 namespace RepairShop.Api.Controllers;
 
@@ -36,7 +37,12 @@ public sealed class UsersController : ControllerBase
     /// <summary>Users that can be assigned as technicians (any staff member can read it).</summary>
     [HttpGet("assignable")]
     public async Task<ActionResult<ApiResponse<List<UserAdminResponse>>>> Assignable(CancellationToken ct)
-        => Ok(Envelope.Ok(await _users.ListAssignableAsync(CurrentUser.GetShopId(User), ct)));
+    {
+        var list = await _users.ListAssignableAsync(CurrentUser.GetShopId(User), ct);
+        if (!CurrentUser.HasPermission(User, Permissions.Admin))
+            list = list.Select(u => u with { Email = "" }).ToList();
+        return Ok(Envelope.Ok(list));
+    }
 
     /// <summary>Creates the user with a pending invitation and returns the link to share (also emailed when configured).</summary>
     [HttpPost]

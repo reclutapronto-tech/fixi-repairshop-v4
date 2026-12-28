@@ -69,10 +69,20 @@ public sealed class AuthController : ControllerBase
 
     [HttpPost("logout")]
     [AllowAnonymous]
-    public async Task<IActionResult> Logout(CancellationToken ct)
+    public async Task<IActionResult> Logout([FromServices] IMemoryCache cache, CancellationToken ct)
     {
         RequireCsrfHeader();
         await _auth.LogoutAsync(_cookie.Read(Request), ct);
+        var header = Request.Headers.Authorization.ToString();
+        if (header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var jwt = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().ReadJwtToken(header[7..].Trim());
+                SecurityStampValidator.RevokeAccessToken(cache, jwt.Id, jwt.ValidTo);
+            }
+            catch { }
+        }
         _cookie.Clear(Response);
         return NoContent();
     }

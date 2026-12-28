@@ -53,8 +53,8 @@ builder.Host.UseSerilog((ctx, lc) =>
         .Enrich.WithThreadId();
 });
 
-builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 20 * 1024 * 1024);
-builder.Services.Configure<FormOptions>(o => o.MultipartBodyLengthLimit = 20 * 1024 * 1024);
+builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 64 * 1024 * 1024);
+builder.Services.Configure<FormOptions>(o => o.MultipartBodyLengthLimit = 64 * 1024 * 1024);
 
 // ===== MVC, JSON and validation (Spanish messages) =====
 builder.Services
@@ -330,6 +330,23 @@ app.Use(async (ctx, next) =>
     await next();
 });
 
+app.Use(async (ctx, next) =>
+{
+    const long maxBody = 20 * 1024 * 1024;
+    if (ctx.Request.ContentLength is > maxBody)
+    {
+        ctx.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
+        ctx.Response.ContentType = "application/problem+json";
+        await ctx.Response.WriteAsJsonAsync(new
+        {
+            status = 413,
+            title = "Archivo demasiado grande",
+            detail = "El archivo supera el máximo permitido (10 MB para imágenes y documentos de la orden). Reduce su tamaño e inténtalo de nuevo."
+        });
+        return;
+    }
+    await next();
+});
 app.UseMiddleware<ProblemDetailsMiddleware>();
 app.UseCors(Policies.CorsDefault);
 app.UseRateLimiter();
@@ -442,10 +459,32 @@ internal static class ValidationText
         return string.Join('.', key.Split('.').Select(p => p.Length == 0 ? p : char.ToLowerInvariant(p[0]) + p[1..]));
     }
 
+    private static string Label(string field) => FieldKey(field) switch
+    {
+        "fullName" or "name" => "El nombre",
+        "phone" => "El teléfono",
+        "email" => "El correo electrónico",
+        "password" or "currentPassword" or "newPassword" => "La contraseña",
+        "timeZone" => "La zona horaria",
+        "issueDescription" => "La descripción de la falla",
+        "notes" => "Las notas",
+        "address" => "La dirección",
+        "documentNumber" => "El documento",
+        "amount" => "El importe",
+        "currency" => "La moneda",
+        "quantity" or "deltaQuantity" => "La cantidad",
+        "sku" => "El SKU",
+        "title" => "El título",
+        "body" => "El texto",
+        "shopName" => "El nombre del taller",
+        "country" => "El país",
+        _ => "Un dato requerido"
+    };
+
     public static string Translate(string message, string key, Exception? exception)
     {
         if (string.IsNullOrWhiteSpace(message))
-            return exception is not null ? $"El campo {FieldKey(key)} tiene un formato inválido." : "Valor inválido.";
+            return exception is not null ? $"{Label(key)} tiene un formato inválido." : "Valor inválido.";
 
         if (message.Contains("fecha", StringComparison.OrdinalIgnoreCase) && message.Contains("no es válida", StringComparison.OrdinalIgnoreCase))
             return message;
@@ -453,16 +492,16 @@ internal static class ValidationText
             return "El cuerpo de la solicitud no es JSON válido o trae un dato con formato incorrecto. Revisa los datos e inténtalo de nuevo.";
         if (message.StartsWith("The JSON value could not be converted", StringComparison.Ordinal) ||
             message.StartsWith("'", StringComparison.Ordinal) && message.Contains("is an invalid", StringComparison.Ordinal))
-            return $"El campo {FieldKey(key)} tiene un formato inválido.";
+            return $"{Label(key)} tiene un formato inválido.";
 
         var m = Required.Match(message);
-        if (m.Success) return m.Groups["f"].Value is "body" or "req" ? "Falta el cuerpo de la solicitud." : $"El campo {FieldKey(m.Groups["f"].Value)} es obligatorio.";
+        if (m.Success) return m.Groups["f"].Value is "body" or "req" ? "Falta el cuerpo de la solicitud." : $"{Label(m.Groups["f"].Value)} es obligatorio.";
         m = MinLength.Match(message);
-        if (m.Success) return $"El campo {FieldKey(m.Groups["f"].Value)} debe tener al menos {m.Groups["n"].Value} caracteres.";
+        if (m.Success) return $"{Label(m.Groups["f"].Value)} debe tener al menos {m.Groups["n"].Value} caracteres.";
         m = MaxLength.Match(message);
-        if (m.Success) return $"El campo {FieldKey(m.Groups["f"].Value)} no puede superar los {m.Groups["n"].Value} caracteres.";
+        if (m.Success) return $"{Label(m.Groups["f"].Value)} no puede superar los {m.Groups["n"].Value} caracteres.";
         m = Range.Match(message);
-        if (m.Success) return $"El campo {FieldKey(m.Groups["f"].Value)} debe estar entre {m.Groups["a"].Value} y {m.Groups["b"].Value}.";
+        if (m.Success) return $"{Label(m.Groups["f"].Value)} debe estar entre {m.Groups["a"].Value} y {m.Groups["b"].Value}.";
 
         return message;
     }

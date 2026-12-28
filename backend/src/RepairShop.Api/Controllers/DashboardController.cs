@@ -7,6 +7,7 @@ using RepairShop.Application.Admin;
 using RepairShop.Application.Common;
 using RepairShop.Application.Contracts;
 using RepairShop.Application.Reports;
+using RepairShop.Application.Security;
 
 namespace RepairShop.Api.Controllers;
 
@@ -22,7 +23,12 @@ public sealed class DashboardController : ControllerBase
     /// <summary>Operational summary of the branch (computed in a few aggregated queries).</summary>
     [HttpGet("summary")]
     public async Task<ActionResult<ApiResponse<DashboardSummaryResponse>>> Summary(CancellationToken ct)
-        => Ok(Envelope.Ok(await _dashboard.GetSummaryAsync(CurrentUser.GetShopId(User), CurrentUser.GetUserId(User), ct)));
+    {
+        var summary = await _dashboard.GetSummaryAsync(CurrentUser.GetShopId(User), CurrentUser.GetUserId(User), ct);
+        if (!CurrentUser.HasPermission(User, Permissions.Reports))
+            summary = summary with { TotalPaymentsAmount = null, PaymentsCurrency = null };
+        return Ok(Envelope.Ok(summary));
+    }
 
     /// <summary>Daily revenue (orders + counter sales - refunds) converted to the reporting currency.</summary>
     [HttpGet("revenue")]

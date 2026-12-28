@@ -7,7 +7,7 @@ public sealed record DashboardSummaryResponse(
     int ReadyOrders,
     int DeliveredOrders,
     int CancelledOrders,
-    decimal TotalPaymentsAmount,
+    decimal? TotalPaymentsAmount,
     string? PaymentsCurrency,
     DateTime GeneratedAtUtc,
     IReadOnlyDictionary<string, int>? StatusCounts = null,

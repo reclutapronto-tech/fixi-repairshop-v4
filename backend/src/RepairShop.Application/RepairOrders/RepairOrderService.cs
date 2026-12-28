@@ -80,7 +80,7 @@ public sealed class RepairOrderService
     public async Task<PagedResult<RepairOrderResponse>> SearchAsync(Guid shopId, RepairOrderSearchOptions options, CancellationToken ct)
     {
         var (items, total) = await _orders.SearchAsync(shopId, options with { NowUtc = _clock.UtcNow }, ct);
-        return new PagedResult<RepairOrderResponse>(await ToResponsesAsync(shopId, items, ct), total);
+        return new PagedResult<RepairOrderResponse>(await ToResponsesAsync(shopId, items, ct, includeTrackingUrl: false), total);
     }
 
     public async Task<OrderBoardResponse> GetBoardAsync(Guid shopId, string? q, Guid? technicianId, CancellationToken ct)
@@ -116,13 +116,13 @@ public sealed class RepairOrderService
         return OrderMapping.Financials(order, info, shop?.DefaultCurrency ?? "ARS");
     }
 
-    public async Task<List<RepairOrderResponse>> ToResponsesAsync(Guid shopId, IReadOnlyCollection<RepairOrder> orders, CancellationToken ct)
+    public async Task<List<RepairOrderResponse>> ToResponsesAsync(Guid shopId, IReadOnlyCollection<RepairOrder> orders, CancellationToken ct, bool includeTrackingUrl = true)
     {
         if (orders.Count == 0) return new List<RepairOrderResponse>();
         var shop = await _shops.GetByIdAsync(shopId, ct);
         var info = await _readModel.GetInfoAsync(shopId, orders.Select(o => o.Id).ToList(), ct);
         var now = _clock.UtcNow;
-        return orders.Select(o => OrderMapping.ToResponse(o, info[o.Id], shop?.DefaultCurrency ?? "ARS", _links, now)).ToList();
+        return orders.Select(o => OrderMapping.ToResponse(o, info[o.Id], shop?.DefaultCurrency ?? "ARS", _links, now, includeTrackingUrl)).ToList();
     }
 
     // ===== Commands =====
@@ -159,6 +159,8 @@ public sealed class RepairOrderService
     {
         var now = _clock.UtcNow;
         var order = await RequireAsync(shopId, id, ct);
+        if (req.Version is not null && req.Version.Value != order.UpdatedAtUtc)
+            throw new ConflictException("Alguien más guardó cambios en esta orden mientras la editabas. Recarga la pantalla para ver la versión actual y vuelve a intentarlo.");
         order.Update(req.IssueDescription, req.Notes, now);
         order.SetCategory(req.IssueCategory, now);
         if (req.WarrantyDays is not null) order.SetWarrantyDays(req.WarrantyDays, now);
@@ -186,18 +188,28 @@ public sealed class RepairOrderService
     {
         var now = _clock.UtcNow;
         var order = await RequireAsync(shopId, id, ct);
+        var previousAmount = order.QuoteAmount;
+        var previousCurrency = order.QuoteCurrency;
+
+        var info = (await _readModel.GetInfoAsync(shopId, new[] { order.Id }, ct))[order.Id];
+        if (info.HasApprovedQuote)
+            throw new DomainException("Esta orden tiene una cotización detallada aprobada: el precio se cambia creando una nueva versión de la cotización, no con el precio acordado.");
+        if (info.Paid > 0 && (req.Amount is null || req.Amount.Value < info.Paid))
+            throw new DomainException($"Ya hay ${info.Paid:0.00} pagados en esta orden: el precio acordado no puede quedar por debajo de lo pagado ni borrarse. Registra un reembolso o una nueva cotización.");
 
         if (req.Amount is null)
         {
             order.ClearQuote(actor.UserId, now);
-            await _audit.AddAsync(shopId, EntityType, order.Id, "quote_cleared", actor, null, ct);
+            await _audit.AddAsync(shopId, EntityType, order.Id, "quote_cleared", actor,
+                new { previousAmount, previousCurrency }, ct);
         }
         else
         {
             var currency = Money.NormalizeCurrency(req.Currency);
             await EnsureCurrencyMatchesPaymentsAsync(shopId, order, currency, ct);
             order.SetQuote(req.Amount.Value, currency, actor.UserId, now);
-            await _audit.AddAsync(shopId, EntityType, order.Id, "quote_set", actor, new { amount = req.Amount, currency }, ct);
+            await _audit.AddAsync(shopId, EntityType, order.Id, "quote_set", actor,
+                new { amount = req.Amount, currency, previousAmount, previousCurrency }, ct);
         }
 
         await _uow.SaveChangesAsync(ct);
@@ -225,6 +237,8 @@ public sealed class RepairOrderService
         var original = await RequireAsync(shopId, originalId, ct);
         if (original.Status != RepairOrderStatus.Delivered) throw new DomainException("Solo se puede reclamar garantía de una orden entregada.");
         if (!original.IsUnderWarranty(now)) throw new DomainException("La garantía de esta orden está vencida.");
+        if (await _orders.HasOpenWarrantyClaimAsync(shopId, originalId, ct))
+            throw new DomainException("Ya hay un reingreso por garantía abierto para esta orden. Trabaja sobre ese reingreso; cuando se entregue podrás abrir otro reclamo si hace falta.");
 
         var shop = await _shops.GetByIdAsync(shopId, ct) ?? throw new NotFoundException("Sucursal no encontrada.");
         var claim = await _uow.InTransactionAsync(async c =>

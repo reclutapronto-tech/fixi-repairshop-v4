@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using RepairShop.Application.Common;
+using RepairShop.Application.Security;
 using RepairShop.Domain.Users;
 
 namespace RepairShop.Api.Common;
@@ -37,6 +38,9 @@ public static class CurrentUser
 
     public static UserRole? GetRole(ClaimsPrincipal user)
         => Enum.TryParse<UserRole>(GetRoleName(user), ignoreCase: true, out var role) ? role : null;
+
+    public static bool HasPermission(ClaimsPrincipal user, string permission)
+        => GetRole(user) is { } role && Permissions.For(role).Contains(permission);
 
     public static Actor GetActor(ClaimsPrincipal user) => new(GetUserId(user), GetEmail(user), GetRoleName(user));
 }

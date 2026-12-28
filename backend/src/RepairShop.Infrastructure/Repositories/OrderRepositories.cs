@@ -58,15 +58,15 @@ public sealed class RepairOrderRepository : IRepairOrderRepository
 
             q = q.Where(x =>
                 (hasNumber && x.OrderNumber == number)
-                || EF.Functions.ILike(RepairShopDbContext.Unaccent(x.IssueDescription), pattern)
-                || (x.Notes != null && EF.Functions.ILike(RepairShopDbContext.Unaccent(x.Notes), pattern))
-                || (x.IssueCategory != null && EF.Functions.ILike(RepairShopDbContext.Unaccent(x.IssueCategory), pattern))
-                || db.Customers.Any(c => c.Id == x.CustomerId && (EF.Functions.ILike(RepairShopDbContext.Unaccent(c.FullName), pattern) || EF.Functions.ILike(c.Phone, pattern) || (phoneSeq != null && EF.Functions.ILike(c.Phone, phoneSeq))
+                || EF.Functions.ILike(RepairShopDbContext.Unaccent(x.IssueDescription) ?? "", pattern)
+                || (x.Notes != null && EF.Functions.ILike(RepairShopDbContext.Unaccent(x.Notes) ?? "", pattern))
+                || (x.IssueCategory != null && EF.Functions.ILike(RepairShopDbContext.Unaccent(x.IssueCategory) ?? "", pattern))
+                || db.Customers.Any(c => c.Id == x.CustomerId && (EF.Functions.ILike(RepairShopDbContext.Unaccent(c.FullName) ?? "", pattern) || EF.Functions.ILike(c.Phone, pattern) || (phoneSeq != null && EF.Functions.ILike(c.Phone, phoneSeq))
                     || (phonePattern != null && EF.Functions.ILike(c.PhoneKey, phonePattern))))
                 || db.Devices.Any(d => d.Id == x.DeviceId && (
-                    EF.Functions.ILike(RepairShopDbContext.Unaccent(d.Brand), pattern)
-                    || EF.Functions.ILike(RepairShopDbContext.Unaccent(d.Model), pattern)
-                    || (d.Label != null && EF.Functions.ILike(RepairShopDbContext.Unaccent(d.Label), pattern))
+                    EF.Functions.ILike(RepairShopDbContext.Unaccent(d.Brand) ?? "", pattern)
+                    || EF.Functions.ILike(RepairShopDbContext.Unaccent(d.Model) ?? "", pattern)
+                    || (d.Label != null && EF.Functions.ILike(RepairShopDbContext.Unaccent(d.Label) ?? "", pattern))
                     || (d.SerialNumber != null && EF.Functions.ILike(d.SerialNumber, pattern))
                     || (d.Imei != null && EF.Functions.ILike(d.Imei, pattern)))));
         }
@@ -129,6 +129,10 @@ public sealed class RepairOrderRepository : IRepairOrderRepository
 
     public Task<bool> HasWarrantyClaimsAsync(Guid shopId, Guid orderId, CancellationToken ct)
         => _db.RepairOrders.AnyAsync(x => x.ShopId == shopId && x.WarrantyOfOrderId == orderId, ct);
+
+    public Task<bool> HasOpenWarrantyClaimAsync(Guid shopId, Guid orderId, CancellationToken ct)
+        => _db.RepairOrders.AnyAsync(x => x.ShopId == shopId && x.WarrantyOfOrderId == orderId
+            && x.Status != RepairOrderStatus.Delivered && x.Status != RepairOrderStatus.Cancelled, ct);
 
     public Task AddAsync(RepairOrder order, CancellationToken ct)
         => _db.RepairOrders.AddAsync(order, ct).AsTask();
