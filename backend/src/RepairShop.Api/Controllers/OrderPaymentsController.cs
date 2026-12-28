@@ -29,13 +29,13 @@ public sealed class OrderPaymentsController : ControllerBase
     /// <summary>Registers a deposit or payment (validated against the balance; cash goes to the open register).</summary>
     [HttpPost("payments")]
     [Authorize(Policy = Policies.Sales)]
-    [Idempotent]
+    [Idempotent(Required = true)]
     public async Task<ActionResult<ApiResponse<RepairOrderPaymentResponse>>> Add(Guid orderId, [FromBody] CreateRepairOrderPaymentRequest body, CancellationToken ct)
         => Ok(Envelope.Ok(await _payments.AddAsync(CurrentUser.GetShopId(User), orderId, body, CurrentUser.GetActor(User), ct)));
 
     [HttpPost("payments/{paymentId:guid}/refund")]
     [Authorize(Policy = Policies.Sales)]
-    [Idempotent]
+    [Idempotent(Required = true)]
     public async Task<ActionResult<ApiResponse<RepairOrderPaymentResponse>>> Refund(Guid orderId, Guid paymentId, [FromBody] RefundOrderPaymentRequest body, CancellationToken ct)
         => Ok(Envelope.Ok(await _payments.RefundAsync(CurrentUser.GetShopId(User), orderId, paymentId, body, CurrentUser.GetActor(User), ct)));
 
