@@ -86,13 +86,13 @@ public static class DbSeeder
             Hola {{customer_first_name}} 👋
             Soy {{technician_name}} de {{shop_name}}.
 
-            Decime por favor:
+            Dime por favor:
             1) Modelo exacto ({{device_brand}} {{device_model}})
             2) Qué le pasa (síntoma)
             3) Si tuvo golpe/humedad
             4) Si es para *hoy* o *puede esperar*
 
-            Así te digo *precio estimado* y *turno*. ✅
+            Así te digo *precio estimado* y te *agendo*. ✅
             """),
 
         ("order.status.received", "Equipo recibido",
