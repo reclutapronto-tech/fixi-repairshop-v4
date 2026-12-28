@@ -32,7 +32,7 @@ public sealed class PosAndCashTests
         (await (await api.Get($"/inventory/{item.Str("id")}")).DataAsync()).GetProperty("quantityOnHand").GetInt32().Should().Be(7);
 
         var cash = await (await api.Get("/cash/current")).DataAsync();
-        var cashLine = cash.GetProperty("summary").EnumerateArray().Single(l => l.Str("method") == "Cash" && l.Str("currency") == "ARS");
+        var cashLine = cash.GetProperty("summary").EnumerateArray().Single(l => l.Str("method") == "Cash" && l.Str("currency") == "MXN");
         cashLine.Dec("inflows").Should().BeGreaterOrEqualTo(2500);
     }
 
@@ -84,7 +84,7 @@ public sealed class PosAndCashTests
         var api = await ApiClient.LoginAsync(_factory);
         await api.EnsureCashOpenAsync();
         var order = await api.CreateOrderAsync();
-        var payment = new { amount = 100, currency = "ARS", method = "Cash", reference = "idempotencia" };
+        var payment = new { amount = 100, currency = "MXN", method = "Cash", reference = "idempotencia" };
 
         // Without a key nothing is recorded: a retry can never duplicate blind.
         var rejected = await api.PostWithoutIdempotencyKey($"/orders/{order.Str("id")}/payments", payment);

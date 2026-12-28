@@ -46,7 +46,7 @@ public class RepairOrderStatusTests
         o.MoveTo(RepairOrderStatus.Diagnosing, T0.AddMinutes(1));
 
         var act = () => o.MoveTo(target, T0.AddMinutes(2));
-        act.Should().Throw<DomainException>().WithMessage("*cotización*aprobado*");
+        act.Should().Throw<DomainException>().WithMessage("*cotización*aprobada*");
 
         o.MoveTo(target, T0.AddMinutes(3), Approved);
         o.Status.Should().Be(target);

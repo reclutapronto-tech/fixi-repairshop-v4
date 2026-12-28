@@ -188,8 +188,8 @@ public sealed class ApiClient
         var sku = "IT-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         return await (await Post("/inventory", new
         {
-            sku, name = "Ítem " + sku, initialQuantity = qty, unitCost = salePrice / 2, unitCostCurrency = "ARS",
-            isSellable = sellable, salePrice, salePriceCurrency = "ARS"
+            sku, name = "Ítem " + sku, initialQuantity = qty, unitCost = salePrice / 2, unitCostCurrency = "MXN",
+            isSellable = sellable, salePrice, salePriceCurrency = "MXN"
         })).DataAsync();
     }
 
@@ -197,6 +197,6 @@ public sealed class ApiClient
     {
         var current = await (await Get("/cash/current")).DataAsync();
         if (current.ValueKind == JsonValueKind.Null)
-            await (await Post("/cash/open", new { openingCash = 0, currency = "ARS" })).DataAsync();
+            await (await Post("/cash/open", new { openingCash = 0, currency = "MXN" })).DataAsync();
     }
 }
