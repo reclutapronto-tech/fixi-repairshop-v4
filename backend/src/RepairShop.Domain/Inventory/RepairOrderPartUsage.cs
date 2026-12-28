@@ -50,12 +50,12 @@ public sealed class RepairOrderPartUsage : IShopScoped
         CreatedByUserId = createdByUserId;
         CreatedAtUtc = nowUtc;
 
-        if (RepairOrderId == Guid.Empty) throw new DomainException("El repuesto debe pertenecer a una orden.");
+        if (RepairOrderId == Guid.Empty) throw new DomainException("La refacción debe pertenecer a una orden.");
         if (InventoryItemId == Guid.Empty) throw new DomainException("Falta el ítem de inventario.");
-        if (CreatedByUserId == Guid.Empty) throw new DomainException("El uso de repuesto debe tener un usuario.");
+        if (CreatedByUserId == Guid.Empty) throw new DomainException("El uso de refacción debe tener un usuario.");
         if (QuantityUsed <= 0) throw new DomainException("La cantidad usada debe ser mayor a 0.");
         if (UnitPrice is < 0) throw new DomainException("El precio no puede ser negativo.");
-        if (ChargedToCustomer && UnitPriceCurrency is null) throw new DomainException("Indicá la moneda del precio del repuesto.");
+        if (ChargedToCustomer && UnitPriceCurrency is null) throw new DomainException("Indica la moneda del precio dla refacción.");
     }
 
     public void SnapshotCost(decimal? unitCost, string? currency)

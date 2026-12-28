@@ -29,7 +29,7 @@ export function Money({ value, currency, className, colorize }: { value: number 
 }
 
 /** Searches customers as you type (name, phone in any format, email, document). */
-export function CustomerSearch({ onSelect, autoFocus, placeholder = 'Buscar cliente por nombre, teléfono o DNI…' }: { onSelect: (c: Customer) => void; autoFocus?: boolean; placeholder?: string }) {
+export function CustomerSearch({ onSelect, autoFocus, placeholder = 'Buscar cliente por nombre, teléfono o identificación…' }: { onSelect: (c: Customer) => void; autoFocus?: boolean; placeholder?: string }) {
   const [q, setQ] = useState('')
   const debounced = useDebounced(q.trim(), 250)
   const [open, setOpen] = useState(false)

@@ -89,7 +89,7 @@ export function SalesPage() {
           </div>
         ) : items.length === 0 ? (
           <div className="p-4">
-            <EmptyState title="No hay ventas con estos filtros" description="Las ventas del punto de venta aparecen acá con su ticket." />
+            <EmptyState title="No hay ventas con estos filtros" description="Las ventas del punto de venta aparecen aquí con su ticket." />
           </div>
         ) : (
           <>

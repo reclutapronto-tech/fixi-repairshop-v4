@@ -83,7 +83,7 @@ export function TemplatesTab() {
         </Button>
       </div>
       <p className="text-sm text-slate-600">
-        Estos textos se usan en los avisos automáticos y en los mensajes que envías desde cada orden. Usa variables como <code className="rounded bg-slate-100 px-1 text-xs">{'{{customer_first_name}}'}</code> para personalizarlos.
+        Estos textos se usan en los mensajes que envías por WhatsApp con un clic desde cada orden. Usa variables como <code className="rounded bg-slate-100 px-1 text-xs">{'{{customer_first_name}}'}</code> para personalizarlos.
       </p>
       {grouped.length === 0 ? <EmptyState title="Sin plantillas" /> : null}
       {grouped.map((g) => (

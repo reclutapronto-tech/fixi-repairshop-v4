@@ -59,7 +59,7 @@ export function TrackingPage() {
       <div className="space-y-4">
         {payStatus === 'approved' ? (
           <Alert tone="green" title="¡Recibimos tu pago!">
-            Puede demorar unos minutos en verse reflejado acá.
+            Puede demorar unos minutos en verse reflejado aquí.
           </Alert>
         ) : payStatus === 'pending' || payStatus === 'in_process' ? (
           <Alert tone="amber" title="Tu pago está pendiente">

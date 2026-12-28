@@ -310,7 +310,7 @@ public sealed class ReportService
 
     private static IReadOnlyList<SheetData> WarrantySheets(WarrantyReport r) => new[]
     {
-        new SheetData("Garantías por repuesto", new[] { "SKU", "Repuesto", "Usos", "Reingresos", "Tasa %" },
+        new SheetData("Garantías por refacción", new[] { "SKU", "Refacción", "Usos", "Reingresos", "Tasa %" },
             r.ByPart.Select(x => new object?[] { x.Sku, x.Name, x.Uses, x.Claims, x.ClaimRate }).ToList())
     };
 
@@ -327,7 +327,7 @@ public sealed class ReportService
 
     private static IReadOnlyList<SheetData> QuoteSheets(QuoteStatsReport r) => new[]
     {
-        new SheetData("Presupuestos", new[] { "Total", "Aprobados", "Rechazados", "Vencidos", "Pendientes", "Tasa de aprobación %" },
+        new SheetData("Cotizacións", new[] { "Total", "Aprobados", "Rechazados", "Vencidos", "Pendientes", "Tasa de aprobación %" },
             new List<object?[]> { new object?[] { r.Total, r.Approved, r.Rejected, r.Expired, r.Pending, r.ApprovalRate } })
     };
 

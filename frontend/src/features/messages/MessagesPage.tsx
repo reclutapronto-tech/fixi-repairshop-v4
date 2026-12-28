@@ -40,7 +40,7 @@ export function MessagesPage() {
 
   return (
     <div>
-      <PageHeader title="Mensajes" subtitle="Avisos automáticos a clientes (WhatsApp, correo electrónico, SMS): enviados, pendientes y con error." />
+      <PageHeader title="Mensajes" subtitle="Registro de avisos a clientes. Hoy se envían con un clic por WhatsApp desde cada orden; los canales automáticos aún no están conectados." />
       {channels && Object.values(channels).every((v) => !v) ? (
         <Alert tone="amber" className="mb-4" title="No hay canales de envío configurados">
           Los avisos se registran pero no salen solos. Mientras tanto puedes enviarlos por WhatsApp desde cada orden con un clic.

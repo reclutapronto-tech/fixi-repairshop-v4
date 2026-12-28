@@ -11,7 +11,7 @@ using RepairShop.Domain.RepairOrders;
 namespace RepairShop.Application.Quotes;
 
 /// <summary>
-/// Quotes (presupuestos): draft -> sent -> approved/rejected/expired. Approving a quote sets the order's
+/// Quotes (cotizaciones): draft -> sent -> approved/rejected/expired. Approving a quote sets the order's
 /// agreed price and reserves the inventory parts it includes.
 /// </summary>
 public sealed class QuoteService
@@ -69,7 +69,7 @@ public sealed class QuoteService
         var order = await RequireOrderAsync(shopId, orderId, ct);
         if (order.IsFinal) throw new DomainException("La orden está finalizada.");
         if (order.IsWarrantyClaim && req.Items.Sum(i => i.Quantity * i.UnitPrice) > 0)
-            throw new DomainException("Los reingresos por garantía no se cobran: el presupuesto debe ser de importe 0.");
+            throw new DomainException("Los reingresos por garantía no se cobran: la cotización debe ser de importe 0.");
 
         var currency = Money.NormalizeCurrency(req.Currency);
         await EnsureCurrencyAsync(shopId, order, currency, ct);
@@ -203,7 +203,7 @@ public sealed class QuoteService
 
             var available = item.QuantityOnHand - reserved.GetValueOrDefault(itemId);
             if (available < qty)
-                warnings.Add($"Stock insuficiente de \"{item.Name}\": disponibles {Math.Max(0, available)}, necesarios {qty}. Pasá la orden a \"Esperando repuesto\" y generá la compra.");
+                warnings.Add($"Stock insuficiente de \"{item.Name}\": disponibles {Math.Max(0, available)}, necesarios {qty}. Pasa la orden a \"Esperando refacción\" y genera la compra.");
         }
 
         return warnings;
@@ -211,12 +211,12 @@ public sealed class QuoteService
 
     private async Task<List<QuoteItemInput>> BuildItemsAsync(Guid shopId, IReadOnlyList<QuoteItemRequest> items, CancellationToken ct)
     {
-        if (items is null || items.Count == 0) throw new DomainException("El presupuesto debe tener al menos un ítem.");
+        if (items is null || items.Count == 0) throw new DomainException("La cotización debe tener al menos un ítem.");
         var ids = items.Where(i => i.InventoryItemId is not null).Select(i => i.InventoryItemId!.Value).Distinct().ToList();
         if (ids.Count > 0)
         {
             var found = (await _items.GetByIdsAsync(shopId, ids, ct)).Select(i => i.Id).ToHashSet();
-            if (ids.Any(id => !found.Contains(id))) throw new NotFoundException("Uno de los repuestos del presupuesto no existe en el inventario.");
+            if (ids.Any(id => !found.Contains(id))) throw new NotFoundException("Uno de las refacciones de la cotización no existe en el inventario.");
         }
 
         return items.Select(i => new QuoteItemInput(i.Kind, i.Description, i.Quantity, i.UnitPrice, i.InventoryItemId, i.WarrantyDays)).ToList();
@@ -227,7 +227,7 @@ public sealed class QuoteService
         var payments = await _payments.ListByOrderAsync(shopId, order.Id, ct);
         var paid = payments.FirstOrDefault();
         if (paid is not null && paid.Currency != currency)
-            throw new DomainException($"La orden tiene pagos en {paid.Currency}: el presupuesto debe estar en la misma moneda.");
+            throw new DomainException($"La orden tiene pagos en {paid.Currency}: la cotización debe estar en la misma moneda.");
     }
 
     private async Task<RepairOrder> RequireOrderAsync(Guid shopId, Guid orderId, CancellationToken ct)
@@ -236,7 +236,7 @@ public sealed class QuoteService
     private async Task<Quote> RequireQuoteAsync(Guid shopId, Guid orderId, Guid quoteId, CancellationToken ct)
     {
         var quote = await _quotes.GetByIdAsync(shopId, quoteId, ct);
-        if (quote is null || quote.RepairOrderId != orderId) throw new NotFoundException("Presupuesto no encontrado.");
+        if (quote is null || quote.RepairOrderId != orderId) throw new NotFoundException("Cotización no encontrado.");
         return quote;
     }
 

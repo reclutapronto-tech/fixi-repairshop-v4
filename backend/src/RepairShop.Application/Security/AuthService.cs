@@ -178,7 +178,7 @@ public sealed class AuthService
 
         var link = user.HasPendingInvitation ? _links.Invitation(raw) : _links.PasswordReset(raw);
         var body = $"Hola {user.DisplayName},\n\nRecibimos un pedido para restablecer tu contraseña de Fixi.\n" +
-                   $"Ingresá a este link (vence en 2 horas):\n{link}\n\nSi no fuiste vos, ignorá este mensaje.";
+                   $"Ingresa a este enlace (vence en 2 horas):\n{link}\n\nSi no fuiste tú, ignora este mensaje.";
         var item = new NotificationOutboxItem(user.ShopId, NotificationChannel.Email, user.Email, "Restablecer contraseña", body,
             OutboxStatus.Pending, $"user:{user.Id}:reset:{now:yyyyMMddHHmmss}", "user", user.Id, now);
         item.SetOrigin("auth.password.reset", null);
@@ -259,9 +259,9 @@ public sealed class AuthService
         var now = _clock.UtcNow;
         var raw = TokenHasher.NewToken();
         user.RequestEmailVerification(TokenHasher.Hash(raw), now);
-        var body = $"Hola {user.DisplayName},\n\nConfirmá tu email para terminar de crear tu cuenta de Fixi:\n{_links.VerifyEmail(raw)}\n\n" +
-                   "Si no creaste una cuenta, ignorá este mensaje.";
-        var item = new NotificationOutboxItem(user.ShopId, NotificationChannel.Email, user.Email, "Confirmá tu email", body,
+        var body = $"Hola {user.DisplayName},\n\nConfirma tu correo para terminar de crear tu cuenta de Fixi:\n{_links.VerifyEmail(raw)}\n\n" +
+                   "Si no creaste una cuenta, ignora este mensaje.";
+        var item = new NotificationOutboxItem(user.ShopId, NotificationChannel.Email, user.Email, "Confirma tu correo", body,
             OutboxStatus.Pending, $"user:{user.Id}:verify:{now:yyyyMMddHHmmss}", "user", user.Id, now);
         item.SetOrigin("auth.email.verify", null);
         await _outbox.AddAsync(item, ct);

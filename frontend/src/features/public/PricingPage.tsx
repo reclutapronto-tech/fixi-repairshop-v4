@@ -102,7 +102,7 @@ export function PricingPage() {
               : country === 'MX'
                 ? 'Precios en pesos mexicanos por mes. Mercado Pago realiza el cobro mensual.'
                 : 'Precios en dólares por mes. Paddle cobra el pago mensual y suma los impuestos que correspondan en tu país.'}{' '}
-            Cancelás cuando quieras.
+            Cancela cuando quieras.
           </p>
         </section>
       </main>

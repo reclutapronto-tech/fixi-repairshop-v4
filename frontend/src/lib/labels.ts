@@ -69,7 +69,7 @@ export const TAX_CONDITION: Record<TaxCondition, string> = {
 export const UNLOCK_METHOD: Record<UnlockMethod, string> = {
   None: 'Sin bloqueo / no informado',
   Pin: 'PIN',
-  Password: 'Contraseña',
+  Password: 'Contraanticipo',
   Pattern: 'Patrón',
 }
 

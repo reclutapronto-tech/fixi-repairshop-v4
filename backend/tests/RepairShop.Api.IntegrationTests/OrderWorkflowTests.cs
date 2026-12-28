@@ -58,7 +58,7 @@ public sealed class OrderWorkflowTests
         await api.EnsureCashOpenAsync();
         (await api.Post($"/orders/{id}/status", new { status = "Delivered" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await api.Post($"/orders/{id}/payments", new { amount = 25000, currency = "ARS", method = "Cash" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        await (await api.Post($"/orders/{id}/payments", new { amount = 5000, currency = "ARS", method = "Transfer", reference = "seña" })).DataAsync();
+        await (await api.Post($"/orders/{id}/payments", new { amount = 5000, currency = "ARS", method = "Transfer", reference = "anticipo" })).DataAsync();
         await (await api.Post($"/orders/{id}/payments", new { amount = 15000, currency = "ARS", method = "Cash" })).DataAsync();
         await (await api.Post($"/orders/{id}/status", new { status = "Delivered" })).DataAsync();
 

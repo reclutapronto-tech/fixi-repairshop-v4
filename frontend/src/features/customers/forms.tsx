@@ -66,7 +66,7 @@ export function CustomerForm({ initial, customerId, submitLabel = 'Guardar', onS
         <Field label="Nombre y apellido" required error={errors.fullName}>
           <Input value={v.fullName} onChange={(e) => set('fullName', e.target.value)} autoFocus />
         </Field>
-        <Field label="Teléfono / WhatsApp" required error={errors.phone} hint="Con código de área, ej: 11 2345-6789">
+        <Field label="Teléfono / WhatsApp" required error={errors.phone} hint="A 10 dígitos, ej: 81 1234 5678">
           <Input type="tel" value={v.phone} onChange={(e) => set('phone', e.target.value)} />
         </Field>
       </div>
@@ -134,7 +134,6 @@ export function CustomerForm({ initial, customerId, submitLabel = 'Guardar', onS
       ) : null}
 
       <div className="space-y-2">
-        <Checkbox label="Acepta recibir avisos del estado de su equipo" checked={v.notificationsOptIn ?? false} onChange={(e) => set('notificationsOptIn', e.target.checked)} />
         <Checkbox label="Acepta recibir promociones" checked={v.marketingOptIn ?? false} onChange={(e) => set('marketingOptIn', e.target.checked)} />
       </div>
 

@@ -43,7 +43,7 @@ public sealed class UsePartOnOrderRequestValidator : AbstractValidator<UsePartOn
 {
     public UsePartOnOrderRequestValidator()
     {
-        RuleFor(x => x.InventoryItemId).NotEmpty().WithName("El repuesto");
+        RuleFor(x => x.InventoryItemId).NotEmpty().WithName("La refacción");
         RuleFor(x => x.QuantityUsed).GreaterThan(0).WithName("La cantidad");
         RuleFor(x => x.UnitPrice).GreaterThanOrEqualTo(0).When(x => x.UnitPrice is not null).WithName("El precio");
     }

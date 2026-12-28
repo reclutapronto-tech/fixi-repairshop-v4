@@ -9,7 +9,7 @@ public static class OrderLabels
     {
         RepairOrderStatus.Received => "Recibido",
         RepairOrderStatus.Diagnosing => "En diagnóstico",
-        RepairOrderStatus.WaitingParts => "Esperando repuesto",
+        RepairOrderStatus.WaitingParts => "Esperando refacción",
         RepairOrderStatus.InProgress => "En reparación",
         RepairOrderStatus.Testing => "En pruebas",
         RepairOrderStatus.Ready => "Listo para retirar",

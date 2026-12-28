@@ -1,18 +1,39 @@
-// Formatting for Argentina (es-AR): "$ 1.234,56", "03/10/2026 14:05".
+// Formatting follows the shop's country/time zone (Settings). Default is Mexico
+// (es-MX: "$1,234.56"), where Fixi's workshops operate; an Argentine shop still
+// gets es-AR ("$ 1.234,56") once its settings load.
 
-export const TIME_ZONE = 'America/Argentina/Buenos_Aires'
+const LOCALE_BY_COUNTRY: Record<string, string> = {
+  MX: 'es-MX', AR: 'es-AR', UY: 'es-UY', PY: 'es-PY', CL: 'es-CL', BO: 'es-BO',
+  PE: 'es-PE', EC: 'es-EC', CO: 'es-CO', VE: 'es-VE', PA: 'es-PA', CR: 'es-CR',
+  NI: 'es-NI', HN: 'es-HN', SV: 'es-SV', GT: 'es-GT', DO: 'es-DO', PR: 'es-PR',
+  CU: 'es-CU', BR: 'pt-BR', US: 'en-US', CA: 'en-CA', ES: 'es-ES', PT: 'pt-PT',
+}
+
+let locale = 'es-MX'
+export let TIME_ZONE = 'America/Monterrey'
+
+/** Called when shop settings load so money/dates match the workshop's region. */
+export function setFormatRegion(country?: string | null, timeZone?: string | null) {
+  const nextLocale = (country && LOCALE_BY_COUNTRY[country.toUpperCase()]) || locale
+  const nextZone = (!timeZone || timeZone === 'UTC' || timeZone === 'Etc/UTC') ? 'America/Monterrey' : timeZone
+  if (nextLocale !== locale || nextZone !== TIME_ZONE) {
+    locale = nextLocale
+    TIME_ZONE = nextZone
+    moneyFormatters.clear()
+  }
+}
 
 const moneyFormatters = new Map<string, Intl.NumberFormat>()
 
-export function money(amount: number | null | undefined, currency = 'ARS'): string {
+export function money(amount: number | null | undefined, currency = 'MXN'): string {
   if (amount === null || amount === undefined || Number.isNaN(amount)) return '—'
-  const key = currency || 'ARS'
+  const key = currency || 'MXN'
   let f = moneyFormatters.get(key)
   if (!f) {
     try {
-      f = new Intl.NumberFormat('es-AR', { style: 'currency', currency: key, minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      f = new Intl.NumberFormat(locale, { style: 'currency', currency: key, minimumFractionDigits: 2, maximumFractionDigits: 2 })
     } catch {
-      f = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      f = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     }
     moneyFormatters.set(key, f)
   }
@@ -21,12 +42,12 @@ export function money(amount: number | null | undefined, currency = 'ARS'): stri
 
 export function number(value: number | null | undefined, digits = 0): string {
   if (value === null || value === undefined || Number.isNaN(value)) return '—'
-  return new Intl.NumberFormat('es-AR', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value)
+  return new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value)
 }
 
 export function percent(value: number | null | undefined, digits = 0): string {
   if (value === null || value === undefined || Number.isNaN(value)) return '—'
-  return new Intl.NumberFormat('es-AR', { style: 'percent', minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value)
+  return new Intl.NumberFormat(locale, { style: 'percent', minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value)
 }
 
 export function amounts(list: { currency: string; amount: number }[] | null | undefined): string {
@@ -43,19 +64,19 @@ function toDate(value: string | Date | null | undefined): Date | null {
 export function dateTime(value: string | Date | null | undefined): string {
   const d = toDate(value)
   if (!d) return '—'
-  return new Intl.DateTimeFormat('es-AR', { timeZone: TIME_ZONE, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d)
+  return new Intl.DateTimeFormat(locale, { timeZone: TIME_ZONE, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d)
 }
 
 export function date(value: string | Date | null | undefined): string {
   const d = toDate(value)
   if (!d) return '—'
-  return new Intl.DateTimeFormat('es-AR', { timeZone: TIME_ZONE, day: '2-digit', month: '2-digit', year: 'numeric' }).format(d)
+  return new Intl.DateTimeFormat(locale, { timeZone: TIME_ZONE, day: '2-digit', month: '2-digit', year: 'numeric' }).format(d)
 }
 
 export function time(value: string | Date | null | undefined): string {
   const d = toDate(value)
   if (!d) return '—'
-  return new Intl.DateTimeFormat('es-AR', { timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d)
+  return new Intl.DateTimeFormat(locale, { timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d)
 }
 
 /** DateOnly values from the API ("2026-10-03") without timezone shifts. */
@@ -70,7 +91,7 @@ export function relative(value: string | Date | null | undefined, now = new Date
   if (!d) return '—'
   const diffMs = d.getTime() - now.getTime()
   const abs = Math.abs(diffMs)
-  const rtf = new Intl.RelativeTimeFormat('es-AR', { numeric: 'auto' })
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
   const minutes = Math.round(diffMs / 60000)
   if (abs < 3600000) return rtf.format(minutes, 'minute')
   const hours = Math.round(diffMs / 3600000)
@@ -111,7 +132,7 @@ export function parseAmount(value: string): number | null {
   if (lastComma > -1 && lastDot > -1) normalized = lastComma > lastDot ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '')
   else if (lastComma > -1) normalized = s.replace(/\./g, '').replace(',', '.')
   else if ((s.match(/\./g) ?? []).length > 1) normalized = s.replace(/\./g, '')
-  // es-AR: "2.000" / "15.500" are thousands, not decimals ("1.5" and "0.250" stay decimals).
+  // Miles con punto (es-AR): "2.000" / "15.500" are thousands, not decimals ("1.5" and "0.250" stay decimals).
   else if (/^-?[1-9]\d{0,2}\.\d{3}$/.test(s)) normalized = s.replace('.', '')
   const n = Number(normalized)
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : null

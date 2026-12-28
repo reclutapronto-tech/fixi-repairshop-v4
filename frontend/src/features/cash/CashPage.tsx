@@ -25,7 +25,7 @@ export function CashPage() {
 
   return (
     <div>
-      <PageHeader title="Caja" subtitle="Apertura, movimientos y arqueo del turno. Todos los cobros en efectivo pasan por acá." />
+      <PageHeader title="Caja" subtitle="Apertura, movimientos y arqueo del turno. Todos los cobros en efectivo pasan por aquí." />
 
       {current.isLoading ? (
         <Loading />

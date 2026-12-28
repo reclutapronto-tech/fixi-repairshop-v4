@@ -214,7 +214,9 @@ public sealed class RenderOrderMessageService
 
     public static TimeZoneInfo ResolveTimeZone(string? id)
     {
-        try { return TimeZoneInfo.FindSystemTimeZoneById(string.IsNullOrWhiteSpace(id) ? Shop.DefaultTimeZone : id); }
+        // Shops saved with a UTC browser clock would print wrong hours in Mexico.
+        if (string.IsNullOrWhiteSpace(id) || id is "UTC" or "Etc/UTC") id = Shop.DefaultTimeZone;
+        try { return TimeZoneInfo.FindSystemTimeZoneById(id); }
         catch { return TimeZoneInfo.CreateCustomTimeZone("AR", TimeSpan.FromHours(-3), "UTC-03", "UTC-03"); }
     }
 }

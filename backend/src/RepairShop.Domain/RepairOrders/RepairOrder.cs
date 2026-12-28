@@ -109,7 +109,7 @@ public sealed class RepairOrder : IShopScoped
         if (amount < 0) throw new DomainException("El precio acordado no puede ser negativo.");
         if (amount == 0 && !IsWarrantyClaim) throw new DomainException("El precio acordado debe ser mayor a 0.");
         currency = Money.NormalizeCurrency(currency);
-        if (updatedByUserId == Guid.Empty) throw new DomainException("Falta el usuario que actualiza el presupuesto.");
+        if (updatedByUserId == Guid.Empty) throw new DomainException("Falta el usuario que actualiza la cotización.");
         EnsureNotFinal();
 
         QuoteAmount = Money.Round(amount);
@@ -121,7 +121,7 @@ public sealed class RepairOrder : IShopScoped
 
     public void ClearQuote(Guid updatedByUserId, DateTime nowUtc)
     {
-        if (updatedByUserId == Guid.Empty) throw new DomainException("Falta el usuario que actualiza el presupuesto.");
+        if (updatedByUserId == Guid.Empty) throw new DomainException("Falta el usuario que actualiza la cotización.");
         EnsureNotFinal();
         QuoteAmount = null;
         QuoteCurrency = null;
@@ -259,7 +259,7 @@ public sealed class RepairOrder : IShopScoped
             && !IsWarrantyClaim
             && !ctx.HasApprovedQuote)
         {
-            throw new DomainException("Para avanzar con la reparación el presupuesto tiene que estar aprobado por el cliente.");
+            throw new DomainException("Para avanzar con la reparación la cotización tiene que estar aprobado por el cliente.");
         }
 
         if (newStatus == RepairOrderStatus.Ready && !ctx.QaPassed)

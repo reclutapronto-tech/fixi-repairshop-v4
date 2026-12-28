@@ -375,7 +375,7 @@ export function ChecklistsPanel({ order }: { order: RepairOrder }) {
                   ['chargingOk', 'Carga'],
                   ['screenOk', 'Pantalla'],
                   ['camerasOk', 'Cámaras'],
-                  ['speakersOk', 'Parlantes'],
+                  ['speakersOk', 'Bocinas'],
                   ['microphoneOk', 'Micrófono'],
                   ['buttonsOk', 'Botones'],
                   ['faceIdOk', 'Face ID'],

@@ -92,7 +92,7 @@ public sealed class DocumentService
             items.Add(new("Carga", Ok(checklist.ChargingOk)));
             items.Add(new("Pantalla", Ok(checklist.ScreenOk)));
             items.Add(new("Cámaras", Ok(checklist.CamerasOk)));
-            items.Add(new("Parlantes", Ok(checklist.SpeakersOk)));
+            items.Add(new("Bocinas", Ok(checklist.SpeakersOk)));
             items.Add(new("Micrófono", Ok(checklist.MicrophoneOk)));
             items.Add(new("Botones", Ok(checklist.ButtonsOk)));
             items.Add(new("Face ID", Ok(checklist.FaceIdOk)));
@@ -108,7 +108,7 @@ public sealed class DocumentService
             shop.ReceptionTerms ?? DefaultReceptionTerms,
             await _files.ReadBytesAsync(shopId, order.ReceptionSignatureFileId, ct), order.ReceptionSignedByName,
             order.PromisedAtUtc is null ? null : Local(order.PromisedAtUtc.Value, tz), tech?.DisplayName,
-            payments.Where(p => p.Type == PaymentType.Payment).Select(p => new DocKeyValue(p.IsDeposit ? "Seña" : "Pago", $"{Format(p.Amount)} {p.Currency}")).ToList(),
+            payments.Where(p => p.Type == PaymentType.Payment).Select(p => new DocKeyValue(p.IsDeposit ? "Anticipo" : "Pago", $"{Format(p.Amount)} {p.Currency}")).ToList(),
             _links.Tracking(order.PublicToken));
 
         return new GeneratedDocument(_pdf.IntakeReceipt(model), $"ingreso-{order.OrderNumber:D6}.pdf");
@@ -131,7 +131,7 @@ public sealed class DocumentService
         var quote = quoteId is null
             ? quotes.FirstOrDefault(q => q.Status is QuoteStatus.Sent or QuoteStatus.Approved) ?? quotes.FirstOrDefault()
             : quotes.FirstOrDefault(q => q.Id == quoteId);
-        if (quote is null) throw new NotFoundException("La orden no tiene presupuesto.");
+        if (quote is null) throw new NotFoundException("La orden no tiene cotización.");
 
         var customer = await _customers.GetByIdAsync(shopId, order.CustomerId, ct);
         var device = await _devices.GetByIdAsync(shopId, order.DeviceId, ct);
@@ -139,7 +139,7 @@ public sealed class DocumentService
             quote.ValidUntilUtc is null ? null : Local(quote.ValidUntilUtc.Value, tz), Party(customer), DeviceName(device), order.IssueDescription,
             quote.Items.OrderBy(i => i.Position).Select(i => new DocLine(i.Description, i.Quantity, i.UnitPrice, 0, i.LineTotal)).ToList(),
             quote.Subtotal, quote.DiscountAmount, quote.Total, quote.Currency, quote.WarrantyDays, quote.Notes, _links.Tracking(order.PublicToken));
-        return new GeneratedDocument(_pdf.Quote(model), $"presupuesto-{order.OrderNumber:D6}-v{quote.Version}.pdf");
+        return new GeneratedDocument(_pdf.Quote(model), $"cotización-{order.OrderNumber:D6}-v{quote.Version}.pdf");
     }
 
     public async Task<GeneratedDocument> PaymentReceiptAsync(Guid shopId, Guid orderId, Guid paymentId, CancellationToken ct)
@@ -154,7 +154,7 @@ public sealed class DocumentService
         var money = OrderMapping.Financials(order, info, shop.DefaultCurrency);
 
         var model = new PaymentReceiptModel(await DocShopAsync(shop, ct), $"R-{order.OrderNumber:D6}-{payment.CreatedAtUtc:yyMMddHHmm}", Local(payment.CreatedAtUtc, tz),
-            Party(customer), $"{(payment.Type == PaymentType.Refund ? "Devolución" : payment.IsDeposit ? "Seña" : "Pago")} de la orden {order.Code}",
+            Party(customer), $"{(payment.Type == PaymentType.Refund ? "Devolución" : payment.IsDeposit ? "Anticipo" : "Pago")} de la orden {order.Code}",
             MethodLabel(payment.Method), payment.Amount, payment.Currency, payment.Type == PaymentType.Refund, money.Total, money.Paid, Math.Max(0, money.BalanceDue),
             payment.Reference, DeviceName(device));
         return new GeneratedDocument(_pdf.PaymentReceipt(model), $"recibo-{order.OrderNumber:D6}.pdf");
@@ -321,7 +321,7 @@ public sealed class DocumentService
     private static string UnlockLabel(UnlockMethod m) => m switch
     {
         UnlockMethod.Pin => "PIN",
-        UnlockMethod.Password => "Contraseña",
+        UnlockMethod.Password => "Contraanticipo",
         UnlockMethod.Pattern => "Patrón",
         _ => "Código"
     };
@@ -335,12 +335,12 @@ public sealed class DocumentService
     };
 
     private const string DefaultReceptionTerms =
-        "1) El presupuesto se informa luego del diagnóstico y debe ser aprobado por el cliente antes de reparar. " +
+        "1) La cotización se informa luego del diagnóstico y debe ser aprobado por el cliente antes de reparar. " +
         "2) El local no se responsabiliza por la información almacenada en el equipo: se recomienda realizar un backup. " +
         "3) Los equipos no retirados dentro de los 90 días de notificada su reparación podrán generar cargos de depósito. " +
-        "4) Para retirar el equipo es indispensable presentar este comprobante o el DNI del titular.";
+        "4) Para retirar el equipo es indispensable presentar este comprobante o una identificación oficial del titular.";
 
     private const string DefaultWarrantyTerms =
-        "La garantía cubre fallas del repuesto colocado y de la mano de obra realizada. No cubre golpes, humedad, " +
+        "La garantía cubre fallas dla refacción colocado y de la mano de obra realizada. No cubre golpes, humedad, " +
         "roturas, manipulación por terceros ni problemas de software ajenos a la reparación.";
 }

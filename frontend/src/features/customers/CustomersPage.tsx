@@ -368,7 +368,6 @@ export function CustomerDetailPage() {
               { label: 'Documento', hidden: !fiscalArgentina, value: c.documentType === 'None' ? '—' : `${DOCUMENT_TYPE[c.documentType]} ${c.documentNumber}` },
               { label: 'Condición fiscal', hidden: !fiscalArgentina, value: TAX_CONDITION[c.taxCondition] },
               { label: 'Dirección', value: c.address ?? '—' },
-              { label: 'Avisos', value: c.notificationsOptIn ? 'Acepta mensajes' : 'No acepta mensajes' },
               { label: 'Notas', value: c.notes ?? '—', hidden: !c.notes },
             ]}
           />

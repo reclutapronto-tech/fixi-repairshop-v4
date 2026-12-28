@@ -55,7 +55,6 @@ export const MODULE_LABEL: Record<string, string> = {
   reports: 'Reportes detallados y Excel',
   transfers: 'Transferencias entre sucursales',
   audit: 'Auditoría de cambios',
-  ai: 'Sugerencias de diagnóstico con IA',
 }
 
 /** What every plan includes, shown above the per-plan extras. */
@@ -63,7 +62,7 @@ export const CORE_FEATURES = [
   'Órdenes, cotizaciones y tablero del taller',
   'Portal del cliente con seguimiento y aprobación',
   'Punto de venta, caja e inventario',
-  'Avisos por WhatsApp, correo electrónico y SMS',
+  'Avisos a tus clientes por WhatsApp con un clic desde cada orden',
   'Usuarios ilimitados',
 ]
 

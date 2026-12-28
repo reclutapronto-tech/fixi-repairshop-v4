@@ -26,6 +26,9 @@ const TABS: { value: Tab; label: string }[] = [
 ]
 
 const TIME_ZONES = [
+  'America/Monterrey',
+  'America/Mexico_City',
+  'America/Tijuana',
   'America/Argentina/Buenos_Aires',
   'America/Argentina/Cordoba',
   'America/Argentina/Mendoza',
@@ -37,8 +40,6 @@ const TIME_ZONES = [
   'America/Sao_Paulo',
   'America/Lima',
   'America/Bogota',
-  'America/Mexico_City',
-  'America/Monterrey',
   'Europe/Madrid',
   'UTC',
 ]
@@ -156,7 +157,7 @@ function SettingsEditor({ settings, section }: { settings: ShopSettings; section
                   ))}
                 </Select>
               </Field>
-              <Field label="Código de país (teléfonos)" error={errors.phoneCountryCode} hint="54 para Argentina.">
+              <Field label="Código de país (teléfonos)" error={errors.phoneCountryCode} hint="52 para México, 54 para Argentina.">
                 <Input value={v.phoneCountryCode} onChange={(e) => set('phoneCountryCode', e.target.value.replace(/\D/g, ''))} />
               </Field>
               <Field label="Zona horaria">
@@ -192,7 +193,7 @@ function SettingsEditor({ settings, section }: { settings: ShopSettings; section
           </Card>
           <Card title="Avisos al cliente">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Checkbox checked={v.notificationsEnabled} onChange={(e) => set('notificationsEnabled', e.target.checked)} label="Enviar avisos automáticos" description="Cambios de estado, cotizaciones y recordatorios." />
+              <Checkbox checked={v.notificationsEnabled} onChange={(e) => set('notificationsEnabled', e.target.checked)} label="Registrar avisos de la orden" description="Cambios de estado, cotizaciones y recordatorios quedan registrados para enviarlos por WhatsApp con un clic. El envío automático aún no está conectado." />
               <Field label="Canal preferido">
                 <Select value={v.defaultNotificationChannel} onChange={(e) => set('defaultNotificationChannel', e.target.value as NotificationChannel)}>
                   {(Object.keys(CHANNEL) as NotificationChannel[]).map((c) => (

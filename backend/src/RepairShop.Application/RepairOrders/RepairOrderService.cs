@@ -208,9 +208,9 @@ public sealed class RepairOrderService
     {
         var order = await RequireAsync(shopId, id, ct);
         if ((await _payments.ListByOrderAsync(shopId, id, ct)).Count > 0)
-            throw new ConflictException("La orden tiene pagos registrados: cancelala en lugar de eliminarla.");
+            throw new ConflictException("La orden tiene pagos registrados: cancélala en lugar de eliminarla.");
         if (await _parts.CountByOrderAsync(shopId, id, ct) > 0)
-            throw new ConflictException("La orden tiene repuestos consumidos: cancelala en lugar de eliminarla.");
+            throw new ConflictException("La orden tiene refacciones consumidos: cancélala en lugar de eliminarla.");
         if (await _orders.HasWarrantyClaimsAsync(shopId, id, ct))
             throw new ConflictException("La orden tiene reingresos por garantía asociados.");
 

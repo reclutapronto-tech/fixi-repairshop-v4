@@ -26,12 +26,12 @@ public sealed class AnthropicAiAssistant : IAiAssistant
         parecidas que hizo el mismo local (con lo que se cobró). Con eso proponés:
         - diagnosis_hypotheses: de 1 a 4 causas probables, de la más a la menos probable, cada una en
           una oración corta y concreta (qué revisar y por qué).
-        - suggested_items: los ítems que irían en el presupuesto (kind "Labor" para mano de obra,
-          "Part" para repuestos, "Other" para el resto). estimated_price en la moneda indicada,
+        - suggested_items: los ítems que irían en la cotización (kind "Labor" para mano de obra,
+          "Part" para refacciones, "Other" para el resto). estimated_price en la moneda indicada,
           basado en los casos parecidos; usá 0 si no hay datos suficientes para estimarlo.
         - customer_message: un mensaje breve (máximo 3 oraciones), cordial y en español rioplatense,
           para explicarle al cliente qué se le va a revisar, sin prometer precios ni plazos.
-        No inventes repuestos que no correspondan al modelo. Si la falla es ambigua, decilo en las hipótesis.
+        No inventes refacciones que no correspondan al modelo. Si la falla es ambigua, dilo en las hipótesis.
         """;
 
     private static readonly IReadOnlyDictionary<string, JsonElement> Schema = new Dictionary<string, JsonElement>

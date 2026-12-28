@@ -74,7 +74,7 @@ public sealed class SaveQuoteRequestValidator : AbstractValidator<SaveQuoteReque
     public SaveQuoteRequestValidator()
     {
         RuleFor(x => x.Currency).NotEmpty().Length(3).WithName("La moneda");
-        RuleFor(x => x.Items).NotEmpty().WithMessage("El presupuesto necesita al menos un ítem.");
+        RuleFor(x => x.Items).NotEmpty().WithMessage("La cotización necesita al menos un ítem.");
         RuleForEach(x => x.Items).ChildRules(item =>
         {
             item.RuleFor(i => i.Kind).IsInEnum().WithName("El tipo de ítem");

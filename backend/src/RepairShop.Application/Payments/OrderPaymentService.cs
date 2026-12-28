@@ -10,7 +10,7 @@ using RepairShop.Domain.RepairOrders;
 namespace RepairShop.Application.Payments;
 
 /// <summary>
-/// Payments of repair orders: deposits ("señas"), partial and final payments, and refunds.
+/// Payments of repair orders: deposits ("anticipos"), partial and final payments, and refunds.
 /// Validates currency and balance, links cash movements to the open cash session and touches the order
 /// row so concurrent payments can't over-charge (optimistic concurrency).
 /// </summary>
@@ -95,7 +95,7 @@ public sealed class OrderPaymentService
         await _payments.AddAsync(payment, ct);
         order.TouchFinancials(now);
         await _cash.RecordAsync(session, shopId, CashMovementType.OrderPayment, req.Method, amount, currency,
-            $"{(payment.IsDeposit ? "Seña" : "Pago")} orden {order.Code}", EntityType, order.Id, actor, ct);
+            $"{(payment.IsDeposit ? "Anticipo" : "Pago")} orden {order.Code}", EntityType, order.Id, actor, ct);
 
         await _audit.AddAsync(shopId, EntityType, order.Id, "payment_added", actor, new
         {

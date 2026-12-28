@@ -181,7 +181,7 @@ public sealed class InventoryService
         {
             var now = _clock.UtcNow;
             var order = await _orders.GetByIdAsync(shopId, orderId, c) ?? throw new NotFoundException("Orden no encontrada.");
-            if (order.IsFinal) throw new DomainException("No se pueden cargar repuestos en una orden entregada o cancelada.");
+            if (order.IsFinal) throw new DomainException("No se pueden cargar refacciones en una orden entregada o cancelada.");
 
             var item = await RequireItemAsync(shopId, req.InventoryItemId, c);
             if (!item.IsActive) throw new DomainException("El ítem está inactivo.");
@@ -212,7 +212,7 @@ public sealed class InventoryService
                 var shop = await _shops.GetByIdAsync(shopId, c);
                 var orderCurrency = OrderMapping.Financials(order, info, shop?.DefaultCurrency ?? "ARS").Currency;
                 chargeCurrency = string.IsNullOrWhiteSpace(req.UnitPriceCurrency) ? orderCurrency : Money.NormalizeCurrency(req.UnitPriceCurrency);
-                if (chargeCurrency != orderCurrency) throw new DomainException($"El repuesto debe cobrarse en la moneda de la orden ({orderCurrency}).");
+                if (chargeCurrency != orderCurrency) throw new DomainException($"La refacción debe cobrarse en la moneda de la orden ({orderCurrency}).");
             }
 
             item.ApplyDelta(-req.QuantityUsed, now);

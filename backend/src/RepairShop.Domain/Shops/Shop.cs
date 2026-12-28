@@ -6,7 +6,7 @@ namespace RepairShop.Domain.Shops;
 
 public sealed class Shop
 {
-    public const string DefaultTimeZone = "America/Argentina/Buenos_Aires";
+    public const string DefaultTimeZone = "America/Monterrey";
 
     public Guid Id { get; private set; } = Guid.NewGuid();
 
@@ -177,7 +177,7 @@ public sealed class Shop
         DateTime nowUtc)
     {
         if (defaultWarrantyDays is < 0 or > 3650) throw new DomainException("La garantía debe estar entre 0 y 3650 días.");
-        if (quoteValidityDays is < 1 or > 365) throw new DomainException("La validez del presupuesto debe estar entre 1 y 365 días.");
+        if (quoteValidityDays is < 1 or > 365) throw new DomainException("La validez de la cotización debe estar entre 1 y 365 días.");
         if (staleOrderDays is < 1 or > 365) throw new DomainException("Los días para considerar una orden estancada deben estar entre 1 y 365.");
 
         googleReviewUrl = Clean(googleReviewUrl, 500);

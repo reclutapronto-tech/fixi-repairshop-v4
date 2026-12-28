@@ -106,7 +106,7 @@ public sealed class SubscriptionService
 
         var branches = await CountActiveBranchesAsync(organizationId, ct);
         if (branches > plan.MaxBranches)
-            throw new DomainException($"Tenés {branches} sucursales activas y el plan {plan.Name} permite {plan.MaxBranches}. Desactivá sucursales o elegí un plan mayor.");
+            throw new DomainException($"Tienes {branches} sucursales activas y el plan {plan.Name} permite {plan.MaxBranches}. Desactiva sucursales o elige un plan mayor.");
 
         if (sub.Provider == BillingProvider.Manual && sub.Status == SubscriptionStatus.Active)
             throw new DomainException("Tu plan está bonificado. Escribinos si querés cambiarlo.");

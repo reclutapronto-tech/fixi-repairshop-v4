@@ -19,7 +19,7 @@ public sealed class BranchCatalogTests
 
         // More items than one repository page (200) to make sure the copy pages through everything.
         var csv = new StringBuilder("sku,nombre,stock\n");
-        for (var i = 0; i < 230; i++) csv.Append($"{prefix}-{i:D3},Repuesto {prefix} {i},4\n");
+        for (var i = 0; i < 230; i++) csv.Append($"{prefix}-{i:D3},Refacción {prefix} {i},4\n");
         using var form = new MultipartFormDataContent();
         var file = new ByteArrayContent(Encoding.UTF8.GetBytes(csv.ToString()));
         file.Headers.ContentType = new MediaTypeHeaderValue("text/csv");

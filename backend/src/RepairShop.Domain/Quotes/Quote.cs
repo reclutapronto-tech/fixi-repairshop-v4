@@ -27,7 +27,7 @@ public enum QuoteDecisionSource
 }
 
 /// <summary>
-/// Repair quote (presupuesto) with line items. An order can have several versions;
+/// Repair quote (cotización) with line items. An order can have several versions;
 /// only one can be approved at a time (approving a new version supersedes the previous one).
 /// </summary>
 public sealed class Quote : IShopScoped
@@ -69,9 +69,9 @@ public sealed class Quote : IShopScoped
 
     public Quote(Guid shopId, Guid repairOrderId, int version, string currency, Guid userId, DateTime nowUtc)
     {
-        if (repairOrderId == Guid.Empty) throw new DomainException("El presupuesto debe pertenecer a una orden.");
-        if (version <= 0) throw new DomainException("Versión de presupuesto inválida.");
-        if (userId == Guid.Empty) throw new DomainException("El presupuesto debe tener un usuario.");
+        if (repairOrderId == Guid.Empty) throw new DomainException("La cotización debe pertenecer a una orden.");
+        if (version <= 0) throw new DomainException("Versión de cotización inválida.");
+        if (userId == Guid.Empty) throw new DomainException("La cotización debe tener un usuario.");
 
         ShopId = shopId;
         RepairOrderId = repairOrderId;
@@ -92,12 +92,12 @@ public sealed class Quote : IShopScoped
         string? notes,
         DateTime nowUtc)
     {
-        if (Status != QuoteStatus.Draft) throw new DomainException("Solo se pueden editar presupuestos en borrador.");
+        if (Status != QuoteStatus.Draft) throw new DomainException("Solo se pueden editar cotizaciones en borrador.");
         if (discountAmount < 0) throw new DomainException("El descuento no puede ser negativo.");
         if (warrantyDays is < 0 or > 3650) throw new DomainException("La garantía debe estar entre 0 y 3650 días.");
 
         var list = items.ToList();
-        if (list.Count > 50) throw new DomainException("El presupuesto admite hasta 50 ítems.");
+        if (list.Count > 50) throw new DomainException("La cotización admite hasta 50 ítems.");
 
         Currency = Money.NormalizeCurrency(currency);
         _items.Clear();
@@ -115,9 +115,9 @@ public sealed class Quote : IShopScoped
 
     public void Send(DateTime validUntilUtc, DateTime nowUtc)
     {
-        if (Status != QuoteStatus.Draft) throw new DomainException("Solo se puede enviar un presupuesto en borrador.");
+        if (Status != QuoteStatus.Draft) throw new DomainException("Solo se puede enviar una cotización en borrador.");
         EnsureHasItems();
-        if (validUntilUtc <= nowUtc) throw new DomainException("La validez del presupuesto debe ser futura.");
+        if (validUntilUtc <= nowUtc) throw new DomainException("La validez de la cotización debe ser futura.");
 
         Status = QuoteStatus.Sent;
         SentAtUtc = nowUtc;
@@ -128,10 +128,10 @@ public sealed class Quote : IShopScoped
     public void Approve(QuoteDecisionSource source, Guid? userId, string? note, string? ip, DateTime nowUtc)
     {
         if (source == QuoteDecisionSource.CustomerPortal && Status != QuoteStatus.Sent)
-            throw new DomainException("Este presupuesto ya no está disponible para aprobar.");
-        if (!IsOpen) throw new DomainException("El presupuesto ya fue decidido.");
+            throw new DomainException("Este cotización ya no está disponible para aprobar.");
+        if (!IsOpen) throw new DomainException("La cotización ya fue decidido.");
         if (Status == QuoteStatus.Sent && ValidUntilUtc is not null && ValidUntilUtc < nowUtc)
-            throw new DomainException("El presupuesto está vencido. Pedí uno nuevo al local.");
+            throw new DomainException("La cotización está vencido. Pide una nueva al taller.");
         EnsureHasItems();
 
         Decide(QuoteStatus.Approved, source, userId, note, ip, nowUtc);
@@ -140,8 +140,8 @@ public sealed class Quote : IShopScoped
     public void Reject(QuoteDecisionSource source, Guid? userId, string? note, string? ip, DateTime nowUtc)
     {
         if (source == QuoteDecisionSource.CustomerPortal && Status != QuoteStatus.Sent)
-            throw new DomainException("Este presupuesto ya no está disponible.");
-        if (!IsOpen) throw new DomainException("El presupuesto ya fue decidido.");
+            throw new DomainException("Este cotización ya no está disponible.");
+        if (!IsOpen) throw new DomainException("La cotización ya fue decidido.");
         Decide(QuoteStatus.Rejected, source, userId, note, ip, nowUtc);
     }
 
@@ -175,7 +175,7 @@ public sealed class Quote : IShopScoped
 
     private void EnsureHasItems()
     {
-        if (_items.Count == 0) throw new DomainException("El presupuesto debe tener al menos un ítem.");
+        if (_items.Count == 0) throw new DomainException("La cotización debe tener al menos un ítem.");
     }
 }
 
@@ -205,15 +205,15 @@ public sealed class QuoteItem
     internal QuoteItem(Guid quoteId, int position, QuoteItemInput input)
     {
         var description = (input.Description ?? "").Trim();
-        if (description.Length < 2) throw new DomainException("Cada ítem del presupuesto necesita una descripción.");
+        if (description.Length < 2) throw new DomainException("Cada ítem de la cotización necesita una descripción.");
         if (description.Length > 200) throw new DomainException("La descripción del ítem es demasiado larga (máx. 200).");
         if (input.Quantity <= 0) throw new DomainException("La cantidad debe ser mayor a 0.");
         if (input.UnitPrice < 0) throw new DomainException("El precio no puede ser negativo.");
         if (!Enum.IsDefined(input.Kind)) throw new DomainException("Tipo de ítem inválido.");
         if (input.Kind != QuoteItemKind.Part && input.InventoryItemId is not null)
-            throw new DomainException("Solo los repuestos pueden vincularse al inventario.");
+            throw new DomainException("Solo las refacciones pueden vincularse al inventario.");
         if (input.InventoryItemId is not null && input.Quantity != decimal.Truncate(input.Quantity))
-            throw new DomainException("La cantidad de un repuesto de inventario debe ser entera.");
+            throw new DomainException("La cantidad de una refacción de inventario debe ser entera.");
         if (input.WarrantyDays is < 0 or > 3650) throw new DomainException("La garantía debe estar entre 0 y 3650 días.");
 
         QuoteId = quoteId;
