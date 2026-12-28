@@ -235,8 +235,10 @@ function RefundDialog({ order, payment, onClose, onDone }: { order: RepairOrder;
   const [method, setMethod] = useState<PaymentMethod>(payment.method)
   const [reason, setReason] = useState('')
   const value = parseAmount(amount) ?? 0
+  // One key per dialog: retrying after a network cut never refunds twice.
+  const [key] = useState(newIdempotencyKey())
   const refund = useMutation({
-    mutationFn: () => ordersApi.refundPayment(order.id, payment.id, { amount: value, method, reason: reason.trim() }),
+    mutationFn: () => ordersApi.refundPayment(order.id, payment.id, { amount: value, method, reason: reason.trim() }, key),
     onSuccess: () => {
       toast.success('Devolución registrada')
       onDone()

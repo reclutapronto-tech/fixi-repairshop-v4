@@ -156,6 +156,17 @@ public sealed class ApiClient
 
     public Task<HttpResponseMessage> Post(string path, object? body = null, string? idempotencyKey = null)
     {
+        // Like the real web/Android clients: every POST carries a key unless the
+        // test passes an explicit one to exercise replay.
+        return PostRaw(path, body, idempotencyKey ?? Guid.NewGuid().ToString());
+    }
+
+    /// <summary>POST with no Idempotency-Key at all, to prove money endpoints reject it.</summary>
+    public Task<HttpResponseMessage> PostWithoutIdempotencyKey(string path, object? body = null)
+        => PostRaw(path, body, null);
+
+    private Task<HttpResponseMessage> PostRaw(string path, object? body, string? idempotencyKey)
+    {
         var req = new HttpRequestMessage(HttpMethod.Post, "/api/v1" + path) { Content = JsonContent.Create(body ?? new { }, options: Json.Options) };
         if (idempotencyKey is not null) req.Headers.Add("Idempotency-Key", idempotencyKey);
         return Http.SendAsync(req);

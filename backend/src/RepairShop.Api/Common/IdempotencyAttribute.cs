@@ -12,11 +12,15 @@ namespace RepairShop.Api.Common;
 /// Idempotency-Key support for POST endpoints that create money or stock movements (sales, payments,
 /// orders...). The first response is stored in the database for 24 h and replayed for retries with the
 /// same key and body, across all API instances. A different body with the same key returns 422; a
-/// concurrent duplicate returns 409.
+/// concurrent duplicate returns 409. With Required, a request without a key is rejected with 400
+/// instead of running unprotected: payments and sales must never duplicate on a retry.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class IdempotentAttribute : Attribute, IAsyncActionFilter
 {
+    /// <summary>Reject requests that arrive without an Idempotency-Key header.</summary>
+    public bool Required { get; set; }
+
     public const string HeaderName = "Idempotency-Key";
     public const string ReplayHeader = "X-Idempotency-Replay";
     private static readonly TimeSpan Ttl = TimeSpan.FromHours(24);
@@ -26,6 +30,12 @@ public sealed class IdempotentAttribute : Attribute, IAsyncActionFilter
         var http = context.HttpContext;
         if (!http.Request.Headers.TryGetValue(HeaderName, out var raw) || string.IsNullOrWhiteSpace(raw))
         {
+            if (Required)
+            {
+                context.Result = Problem(http, StatusCodes.Status400BadRequest,
+                    "Falta la llave de idempotencia. Actualiza la aplicación e inténtalo de nuevo; no se registró ningún cobro.");
+                return;
+            }
             await next();
             return;
         }

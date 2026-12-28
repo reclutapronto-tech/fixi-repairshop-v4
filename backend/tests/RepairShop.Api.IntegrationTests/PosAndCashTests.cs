@@ -79,6 +79,37 @@ public sealed class PosAndCashTests
     }
 
     [IntegrationFact]
+    public async Task Payments_and_sales_require_a_key_and_replay_with_the_same_key()
+    {
+        var api = await ApiClient.LoginAsync(_factory);
+        await api.EnsureCashOpenAsync();
+        var order = await api.CreateOrderAsync();
+        var payment = new { amount = 100, currency = "ARS", method = "Cash", reference = "idempotencia" };
+
+        // Without a key nothing is recorded: a retry can never duplicate blind.
+        var rejected = await api.PostWithoutIdempotencyKey($"/orders/{order.Str("id")}/payments", payment);
+        rejected.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await rejected.Content.ReadAsStringAsync()).Should().Contain("llave de idempotencia");
+        (await api.PostWithoutIdempotencyKey("/sales", new
+        {
+            lines = Array.Empty<object>(),
+            payments = Array.Empty<object>()
+        })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        // Same key twice (network-cut retry) = one payment, replayed response.
+        var key = Guid.NewGuid().ToString();
+        var first = await (await api.Post($"/orders/{order.Str("id")}/payments", payment, key)).DataAsync();
+        var replay = await api.Post($"/orders/{order.Str("id")}/payments", payment, key);
+        (await replay.DataAsync()).Str("id").Should().Be(first.Str("id"));
+        replay.Headers.GetValues("X-Idempotency-Replay").Should().Contain("true");
+
+        // A different key is a different, legitimate payment.
+        var second = await (await api.Post($"/orders/{order.Str("id")}/payments", payment, Guid.NewGuid().ToString())).DataAsync();
+        second.Str("id").Should().NotBe(first.Str("id"));
+        (await (await api.Get($"/orders/{order.Str("id")}/payments")).DataAsync()).GetArrayLength().Should().Be(2);
+    }
+
+    [IntegrationFact]
     public async Task Cash_payments_require_an_open_register()
     {
         var api = await ApiClient.LoginAsync(_factory);

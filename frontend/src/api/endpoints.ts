@@ -140,8 +140,10 @@ export const ordersApi = {
   payments: (id: T.Guid) => get<T.OrderPayment[]>(`/orders/${id}/payments`),
   addPayment: (id: T.Guid, body: { amount: number; currency: string; method: T.PaymentMethod; reference?: string | null }, idempotencyKey = newIdempotencyKey()) =>
     post<T.OrderPayment>(`/orders/${id}/payments`, body, { idempotencyKey }),
-  refundPayment: (id: T.Guid, paymentId: T.Guid, body: { amount: number; method: T.PaymentMethod; reason: string }) =>
-    post<T.OrderPayment>(`/orders/${id}/payments/${paymentId}/refund`, body, { idempotencyKey: newIdempotencyKey() }),
+  // The dialog holds one key per refund: a retry after a network cut replays
+  // instead of refunding twice. A fresh key per call would defeat that.
+  refundPayment: (id: T.Guid, paymentId: T.Guid, body: { amount: number; method: T.PaymentMethod; reason: string }, idempotencyKey = newIdempotencyKey()) =>
+    post<T.OrderPayment>(`/orders/${id}/payments/${paymentId}/refund`, body, { idempotencyKey }),
   paymentLinks: (id: T.Guid) => get<T.PaymentLink[]>(`/orders/${id}/payment-links`),
   createPaymentLink: (id: T.Guid) => post<T.PaymentLink>(`/orders/${id}/payment-links`),
   invoices: (id: T.Guid) => get<T.FiscalInvoice[]>(`/orders/${id}/invoices`),
@@ -196,9 +198,10 @@ export const salesApi = {
     getPage<T.Sale>('/sales', params),
   get: (id: T.Guid) => get<T.Sale>(`/sales/${id}`),
   create: (body: T.CreateSaleInput, idempotencyKey: string) => post<T.Sale>('/sales', body, { idempotencyKey }),
-  refund: (id: T.Guid, body: { lines: { saleLineId: T.Guid; quantity: number }[]; method: T.PaymentMethod; restock: boolean; reason?: string | null }) =>
-    post<T.Sale>(`/sales/${id}/refund`, body, { idempotencyKey: newIdempotencyKey() }),
-  void: (id: T.Guid, reason: string, method: T.PaymentMethod) => post<T.Sale>(`/sales/${id}/void`, { reason, method }),
+  refund: (id: T.Guid, body: { lines: { saleLineId: T.Guid; quantity: number }[]; method: T.PaymentMethod; restock: boolean; reason?: string | null }, idempotencyKey = newIdempotencyKey()) =>
+    post<T.Sale>(`/sales/${id}/refund`, body, { idempotencyKey }),
+  void: (id: T.Guid, reason: string, method: T.PaymentMethod, idempotencyKey = newIdempotencyKey()) =>
+    post<T.Sale>(`/sales/${id}/void`, { reason, method }, { idempotencyKey }),
   invoices: (id: T.Guid) => get<T.FiscalInvoice[]>(`/sales/${id}/invoices`),
   issueInvoice: (id: T.Guid, body: T.IssueInvoiceInput) => post<T.FiscalInvoice>(`/sales/${id}/invoices`, body, { idempotencyKey: newIdempotencyKey() }),
 }

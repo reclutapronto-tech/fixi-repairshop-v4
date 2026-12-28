@@ -3,7 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { salesApi } from '../../api/endpoints'
-import { errorMessage } from '../../api/http'
+import { errorMessage, newIdempotencyKey } from '../../api/http'
 import type { PaymentMethod, Sale, SaleStatus } from '../../api/types'
 import { useSession } from '../../auth/session'
 import { Money } from '../../components/domain'
@@ -346,12 +346,14 @@ function RefundSaleDialog({ sale, onClose, onDone }: { sale: Sale; onClose: () =
   const [method, setMethod] = useState<PaymentMethod>(sale.payments[0]?.method ?? 'Cash')
   const [restock, setRestock] = useState(true)
   const [reason, setReason] = useState('')
+  // One key per dialog: retrying after a network cut never refunds twice.
+  const [key] = useState(newIdempotencyKey())
 
   const amount = refundable.reduce((sum, l) => sum + ((qty[l.id] ?? 0) * l.lineTotal) / l.quantity, 0)
   const selected = refundable.filter((l) => (qty[l.id] ?? 0) > 0)
 
   const refund = useMutation({
-    mutationFn: () => salesApi.refund(sale.id, { lines: selected.map((l) => ({ saleLineId: l.id, quantity: qty[l.id]! })), method, restock, reason: reason.trim() || null }),
+    mutationFn: () => salesApi.refund(sale.id, { lines: selected.map((l) => ({ saleLineId: l.id, quantity: qty[l.id]! })), method, restock, reason: reason.trim() || null }, key),
     onSuccess: () => {
       toast.success('Devolución registrada')
       onDone()
@@ -425,8 +427,10 @@ function RefundSaleDialog({ sale, onClose, onDone }: { sale: Sale; onClose: () =
 function VoidSaleDialog({ sale, onClose, onDone }: { sale: Sale; onClose: () => void; onDone: () => void }) {
   const [reason, setReason] = useState('')
   const [method, setMethod] = useState<PaymentMethod>(sale.payments[0]?.method ?? 'Cash')
+  // One key per dialog: retrying after a network cut never voids twice.
+  const [key] = useState(newIdempotencyKey())
   const voidSale = useMutation({
-    mutationFn: () => salesApi.void(sale.id, reason.trim(), method),
+    mutationFn: () => salesApi.void(sale.id, reason.trim(), method, key),
     onSuccess: () => {
       toast.success('Venta anulada')
       onDone()

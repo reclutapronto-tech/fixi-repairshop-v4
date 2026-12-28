@@ -42,9 +42,9 @@ public sealed class SalesController : ControllerBase
     public async Task<ActionResult<ApiResponse<SaleResponse>>> Get(Guid id, CancellationToken ct)
         => Ok(Envelope.Ok(await _sales.GetAsync(CurrentUser.GetShopId(User), id, ct)));
 
-    /// <summary>Checkout. Send an Idempotency-Key so a double click or a retry never charges twice.</summary>
+    /// <summary>Checkout. An Idempotency-Key is required so a double click or a retry never charges twice.</summary>
     [HttpPost]
-    [Idempotent]
+    [Idempotent(Required = true)]
     public async Task<ActionResult<ApiResponse<SaleResponse>>> Create([FromBody] CreateSaleRequest body, CancellationToken ct)
     {
         var sale = await _sales.CreateAsync(CurrentUser.GetShopId(User), body, CurrentUser.GetActor(User), ct);
@@ -52,13 +52,14 @@ public sealed class SalesController : ControllerBase
     }
 
     [HttpPost("{id:guid}/refund")]
-    [Idempotent]
+    [Idempotent(Required = true)]
     public async Task<ActionResult<ApiResponse<SaleResponse>>> Refund(Guid id, [FromBody] RefundSaleRequest body, CancellationToken ct)
         => Ok(Envelope.Ok(await _sales.RefundAsync(CurrentUser.GetShopId(User), id, body, CurrentUser.GetActor(User), ct)));
 
     /// <summary>Cancels the whole sale (admin): restocks and returns the money from the register.</summary>
     [HttpPost("{id:guid}/void")]
     [Authorize(Policy = Policies.AdminOnly)]
+    [Idempotent(Required = true)]
     public async Task<ActionResult<ApiResponse<SaleResponse>>> Void(Guid id, [FromBody] VoidSaleRequest body, CancellationToken ct)
         => Ok(Envelope.Ok(await _sales.VoidAsync(CurrentUser.GetShopId(User), id, body, CurrentUser.GetActor(User), ct)));
 
