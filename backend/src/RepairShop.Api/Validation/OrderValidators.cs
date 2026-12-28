@@ -1,5 +1,6 @@
 using FluentValidation;
 using RepairShop.Application.Contracts;
+using RepairShop.Domain.Common;
 
 namespace RepairShop.Api.Validation;
 
@@ -47,8 +48,8 @@ public sealed class CreateRepairOrderPaymentRequestValidator : AbstractValidator
 {
     public CreateRepairOrderPaymentRequestValidator()
     {
-        RuleFor(x => x.Amount).GreaterThan(0).WithName("El monto");
-        RuleFor(x => x.Currency).NotEmpty().Length(3).Must(c => c.All(char.IsLetter)).WithName("La moneda");
+        RuleFor(x => x.Amount).GreaterThan(0).LessThanOrEqualTo(Money.MaxAmount).WithName("El monto");
+        RuleFor(x => x.Currency).NotEmpty().Must(c => Money.IsKnownCurrency(c)).WithMessage("La moneda no es válida. Usa un código real de 3 letras (ej: MXN, USD).");
         RuleFor(x => x.Reference).MaximumLength(120).WithName("La referencia");
         RuleFor(x => x.Method).IsInEnum().WithName("El medio de pago");
     }
@@ -58,7 +59,7 @@ public sealed class RefundOrderPaymentRequestValidator : AbstractValidator<Refun
 {
     public RefundOrderPaymentRequestValidator()
     {
-        RuleFor(x => x.Amount).GreaterThan(0).WithName("El monto");
+        RuleFor(x => x.Amount).GreaterThan(0).LessThanOrEqualTo(Money.MaxAmount).WithName("El monto");
         RuleFor(x => x.Method).IsInEnum().WithName("El medio de devolución");
         RuleFor(x => x.Reason).NotEmpty().MinimumLength(3).MaximumLength(300).WithName("El motivo");
     }
@@ -73,16 +74,17 @@ public sealed class SaveQuoteRequestValidator : AbstractValidator<SaveQuoteReque
 {
     public SaveQuoteRequestValidator()
     {
-        RuleFor(x => x.Currency).NotEmpty().Length(3).WithName("La moneda");
+        RuleFor(x => x.Currency).NotEmpty().Must(c => Money.IsKnownCurrency(c)).WithMessage("La moneda no es válida. Usa un código real de 3 letras (ej: MXN, USD).");
         RuleFor(x => x.Items).NotEmpty().WithMessage("La cotización necesita al menos un ítem.");
+        RuleFor(x => x.Items).Must(i => i is null || i.Count <= 50).WithMessage("La cotización admite hasta 50 ítems.");
         RuleForEach(x => x.Items).ChildRules(item =>
         {
             item.RuleFor(i => i.Kind).IsInEnum().WithName("El tipo de ítem");
             item.RuleFor(i => i.Description).NotEmpty().MinimumLength(2).MaximumLength(200).WithName("La descripción");
-            item.RuleFor(i => i.Quantity).GreaterThan(0).WithName("La cantidad");
-            item.RuleFor(i => i.UnitPrice).GreaterThanOrEqualTo(0).WithName("El precio");
+            item.RuleFor(i => i.Quantity).GreaterThan(0).LessThanOrEqualTo(Money.MaxQuantity).WithName("La cantidad");
+            item.RuleFor(i => i.UnitPrice).GreaterThanOrEqualTo(0).LessThanOrEqualTo(Money.MaxAmount).WithName("El precio");
         });
-        RuleFor(x => x.DiscountAmount).GreaterThanOrEqualTo(0).WithName("El descuento");
+        RuleFor(x => x.DiscountAmount).GreaterThanOrEqualTo(0).LessThanOrEqualTo(Money.MaxAmount).WithName("El descuento");
         RuleFor(x => x.Notes).MaximumLength(1000).WithName("Las notas");
     }
 }

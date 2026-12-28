@@ -136,7 +136,7 @@ function SettingsEditor({ settings, section }: { settings: ShopSettings; section
               <Field label="País">
                 <Input value={text('country')} onChange={(e) => set('country', e.target.value)} />
               </Field>
-              <Field label="Horario de retiro" hint="Se muestra en el portal del cliente y en los avisos.">
+              <Field label="Horario para recoger" hint="Se muestra en el portal del cliente y en los avisos.">
                 <Input value={text('pickupHours')} onChange={(e) => set('pickupHours', e.target.value)} placeholder="Lun a vie 10 a 19 h · Sáb 10 a 13 h" />
               </Field>
             </div>
@@ -203,7 +203,7 @@ function SettingsEditor({ settings, section }: { settings: ShopSettings; section
                   ))}
                 </Select>
               </Field>
-              <Field label="Recordar retiro a los (días)" hint="Separados por coma, ej. 3,7,15. Vacío para no recordar." error={errors.readyReminderDays}>
+              <Field label="Recordar la recolección a los (días)" hint="Separados por coma, ej. 3,7,15. Vacío para no recordar." error={errors.readyReminderDays}>
                 <Input value={v.readyReminderDays} onChange={(e) => set('readyReminderDays', e.target.value.replace(/[^\d,]/g, ''))} />
               </Field>
               <div className="space-y-3">

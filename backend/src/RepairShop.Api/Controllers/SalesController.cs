@@ -67,7 +67,7 @@ public sealed class SalesController : ControllerBase
     public async Task<IActionResult> Ticket([FromServices] DocumentService docs, Guid id, CancellationToken ct)
     {
         var doc = await docs.SaleTicketAsync(CurrentUser.GetShopId(User), id, ct);
-        Response.Headers.ContentDisposition = $"inline; filename=\"{doc.FileName}\"";
+        Response.Headers.ContentDisposition = HttpExtensions.SafeContentDisposition(doc.FileName);
         return File(doc.Content, doc.ContentType);
     }
 

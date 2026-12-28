@@ -58,7 +58,7 @@ public sealed class PublicController : ControllerBase
     private FileContentResult Pdf(GeneratedDocument doc)
     {
         NoIndex();
-        Response.Headers.ContentDisposition = $"inline; filename=\"{doc.FileName}\"";
+        Response.Headers.ContentDisposition = HttpExtensions.SafeContentDisposition(doc.FileName);
         return File(doc.Content, doc.ContentType);
     }
 

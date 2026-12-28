@@ -121,8 +121,9 @@ export function LoginPage() {
           <span>Administra tu taller desde el celular.</span>
         </div>
         <a href="/downloads/fixi-android.apk" download>
-          Descargar APK 5.0.1
+          Descargar APK 5.0.2
         </a>
+        <span>Si ya tenías la app anterior, desinstálala una vez e instala esta; tu cuenta y tus datos están en el servidor.</span>
       </aside>
 
       {import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_USERS === 'true' ? (
@@ -172,7 +173,7 @@ export function ForgotPasswordPage() {
     <AuthCard title="Recuperar acceso">
       {sent ? (
         <div className="space-y-4 text-sm text-slate-700">
-          <Alert tone="green">Si el correo electrónico está registrado, te enviamos un enlace para restablecer la contraseña (vence en 2 horas).</Alert>
+          <Alert tone="green">Si el correo electrónico está registrado y el correo está conectado, te enviamos un enlace para restablecer la contraseña (vence en 2 horas). Si el correo no está conectado, el enlace queda como «No enviado».</Alert>
           <p>Si no te llega, pídele a un administrador que genere un enlace desde Configuración → Usuarios.</p>
           <Link to="/login" className="text-brand-700 hover:underline">
             Volver al inicio de sesión

@@ -99,8 +99,33 @@ public sealed class RepairShopDbContext : DbContext, IDataProtectionKeyContext
     public DbSet<PaymentLink> PaymentLinks => Set<PaymentLink>();
     public DbSet<FiscalInvoice> FiscalInvoices => Set<FiscalInvoice>();
 
+    /// <summary>
+    /// translate() de Postgres para buscar sin acentos sin instalar la extensión unaccent:
+    /// Unaccent("María Ñúñez") en SQL equivale a "Maria Nunez".
+    /// </summary>
+    [Microsoft.EntityFrameworkCore.DbFunction(Name = "translate", Schema = "pg_catalog")]
+    public static string? Unaccent(string? value)
+        => throw new NotSupportedException("Solo para consultas EF (translate en Postgres).");
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // translate(col, 'áéí...', 'aei...') con constantes: se registra como función de BD con traducción propia.
+        modelBuilder.HasDbFunction(typeof(RepairShopDbContext).GetMethod(nameof(Unaccent))!)
+            .HasTranslation(args => new Microsoft.EntityFrameworkCore.Query.SqlExpressions.SqlFunctionExpression(
+                "translate",
+                new[]
+                {
+                    args[0],
+                    new Microsoft.EntityFrameworkCore.Query.SqlExpressions.SqlConstantExpression(
+                        System.Linq.Expressions.Expression.Constant("áàäâéèëêíìïîóòöôúùüûñçÁÀÄÂÉÈËÊÍÌÏÎÓÒÖÔÚÙÜÛÑÇ"), new Microsoft.EntityFrameworkCore.Storage.StringTypeMapping("text", System.Data.DbType.String)),
+                    new Microsoft.EntityFrameworkCore.Query.SqlExpressions.SqlConstantExpression(
+                        System.Linq.Expressions.Expression.Constant("aaaaeeeeiiiioooouuuuncAAAAEEEEIIIIOOOOUUUUNC"), new Microsoft.EntityFrameworkCore.Storage.StringTypeMapping("text", System.Data.DbType.String))
+                },
+                nullable: true,
+                argumentsPropagateNullability: new[] { true, false, false },
+                type: typeof(string),
+                typeMapping: new Microsoft.EntityFrameworkCore.Storage.StringTypeMapping("text", System.Data.DbType.String)));
+
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(RepairShopDbContext).Assembly);
 
         // Domain entities generate their own Guid ids: never let EF treat a set key as "existing".

@@ -147,8 +147,20 @@ public sealed class RepairOrder : IShopScoped
     public void Plan(Guid? technicianId, RepairOrderPriority priority, DateTime? promisedAtUtc, DateTime nowUtc)
     {
         if (!Enum.IsDefined(priority)) throw new DomainException("Prioridad inválida.");
-        if (promisedAtUtc is not null && promisedAtUtc < CreatedAtUtc.AddMinutes(-1))
-            throw new DomainException("La fecha prometida no puede ser anterior al ingreso.");
+        if (promisedAtUtc is not null)
+        {
+            // Nunca Kind=Unspecified contra timestamptz (eso era un 500): sin zona se interpreta como UTC.
+            promisedAtUtc = promisedAtUtc.Value.Kind switch
+            {
+                DateTimeKind.Utc => promisedAtUtc,
+                DateTimeKind.Local => promisedAtUtc.Value.ToUniversalTime(),
+                _ => DateTime.SpecifyKind(promisedAtUtc.Value, DateTimeKind.Utc)
+            };
+            if (promisedAtUtc < CreatedAtUtc.AddMinutes(-1))
+                throw new DomainException("La fecha prometida no puede ser anterior al ingreso.");
+            if (promisedAtUtc > nowUtc.AddYears(2))
+                throw new DomainException("La fecha prometida es demasiado lejana (máximo 2 años). Revisa el año.");
+        }
 
         AssignedTechnicianId = technicianId == Guid.Empty ? null : technicianId;
         Priority = priority;
@@ -259,14 +271,14 @@ public sealed class RepairOrder : IShopScoped
             && !IsWarrantyClaim
             && !ctx.HasApprovedQuote)
         {
-            throw new DomainException("Para avanzar con la reparación la cotización tiene que estar aprobado por el cliente.");
+            throw new DomainException("Para avanzar con la reparación la cotización tiene que estar aprobada por el cliente.");
         }
 
         if (newStatus == RepairOrderStatus.Ready && !ctx.QaPassed)
             throw new DomainException("Antes de marcar la orden como lista hay que completar y aprobar el control de calidad de salida.");
 
         if (newStatus == RepairOrderStatus.Delivered && ctx.BalanceDue > 0 && !ctx.AllowUnpaidDelivery)
-            throw new DomainException($"La orden tiene saldo pendiente ({ctx.BalanceDue:0.00}). Registrá el pago antes de entregar.");
+            throw new DomainException($"La orden tiene saldo pendiente ({ctx.BalanceDue:0.00}). Registra el pago antes de entregar.");
 
         if (newStatus == RepairOrderStatus.Cancelled && ctx.Reason is { Length: > 300 })
             throw new DomainException("El motivo de cancelación es demasiado largo (máx. 300).");
@@ -316,7 +328,7 @@ public sealed class RepairOrder : IShopScoped
     {
         if (fileId == Guid.Empty) throw new DomainException("Falta la firma.");
         signerName = (signerName ?? "").Trim();
-        if (signerName.Length < 2) throw new DomainException("Indicá el nombre de quien firma.");
+        if (signerName.Length < 2) throw new DomainException("Indica el nombre de quien firma.");
         if (signerName.Length > 120) throw new DomainException("El nombre de quien firma es demasiado largo.");
         return (fileId, signerName, nowUtc);
     }

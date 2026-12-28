@@ -79,7 +79,7 @@ public sealed class UserAdminService
         var url = _links.Invitation(raw);
         await EnqueueEmailAsync(shopId, user, "Invitación a Fixi",
             $"Hola {user.DisplayName},\n\n{actor.Email ?? "El administrador"} te invitó a usar Fixi en {shop?.Name}.\n" +
-            $"Creá tu contraseña desde este link (vence en 7 días):\n{url}", "invite", now, ct);
+            $"Crea tu contraseña desde este link (vence en 7 días):\n{url}", "invite", now, ct);
 
         await AuditAsync(shopId, user.Id, "user_invited", actor, new { email, role = req.Role.ToString() }, ct);
         await _uow.SaveChangesAsync(ct);
@@ -91,7 +91,7 @@ public sealed class UserAdminService
         var now = _clock.UtcNow;
         var user = await GetManagedUserAsync(shopId, userId, ct);
 
-        if (user.Id == actor.UserId && !req.IsActive) throw new DomainException("No podés desactivar tu propio usuario.");
+        if (user.Id == actor.UserId && !req.IsActive) throw new DomainException("No puedes desactivar tu propio usuario.");
 
         var currentRole = await GetRoleInShopAsync(user, shopId, ct);
         var losesAdmin = currentRole == UserRole.Admin && (req.Role != UserRole.Admin || !req.IsActive);
@@ -135,7 +135,7 @@ public sealed class UserAdminService
         var url = invitation ? _links.Invitation(raw) : _links.PasswordReset(raw);
 
         await EnqueueEmailAsync(shopId, user, invitation ? "Invitación a Fixi" : "Restablecer contraseña",
-            $"Hola {user.DisplayName},\n\nUsá este link para {(invitation ? "crear" : "restablecer")} tu contraseña:\n{url}", invitation ? "invite" : "reset", now, ct);
+            $"Hola {user.DisplayName},\n\nUsa este enlace para {(invitation ? "crear" : "restablecer")} tu contraseña:\n{url}", invitation ? "invite" : "reset", now, ct);
 
         await AuditAsync(shopId, user.Id, invitation ? "user_invitation_resent" : "user_password_reset_link", actor, null, ct);
         await _uow.SaveChangesAsync(ct);

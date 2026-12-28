@@ -196,10 +196,10 @@ export function AppLayout() {
           </div>
         </header>
         <main id="contenido" className="fixi-main-content">
+          <SubscriptionBanner key={`${user?.id}:${user?.shopId}`} />
           <Outlet key={accessKey}/>
         </main>
       </div>
-      <SubscriptionBanner key={`${user?.id}:${user?.shopId}`} />
     </div>
   )
 }

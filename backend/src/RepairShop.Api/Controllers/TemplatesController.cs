@@ -176,8 +176,8 @@ public sealed class TemplatesController : ControllerBase
         new("shop_name", "Nombre de la sucursal"),
         new("shop_phone", "Teléfono de la sucursal"),
         new("shop_address", "Dirección de la sucursal"),
-        new("pickup_address", "Dirección de retiro"),
-        new("pickup_hours", "Horario de retiro"),
+        new("pickup_address", "Dirección para recoger"),
+        new("pickup_hours", "Horario para recoger"),
     };
 
     private static MessageTemplateResponse ToResponse(MessageTemplate t)

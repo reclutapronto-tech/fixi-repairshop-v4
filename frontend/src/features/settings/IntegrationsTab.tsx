@@ -140,7 +140,7 @@ export function FiscalCard({ status }: { status: IntegrationsStatus }) {
           <Field label={<span className="flex items-center gap-2">Certificado <SecretState configured={status.fiscalCertificateConfigured} /></span>}>
             <Input type="file" accept=".pfx,.p12,application/x-pkcs12" className="py-1.5" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           </Field>
-          <Field label="Contraanticipo del certificado">
+          <Field label="Contraseña del certificado">
             <Input type="password" autoComplete="off" value={password} disabled={!file} onChange={(e) => setPassword(e.target.value)} />
           </Field>
         </div>

@@ -24,7 +24,7 @@ public sealed class FilesController : ControllerBase
         FileDownload download;
         if (exp is not null && sig is not null)
         {
-            if (!signer.Validate(id, exp.Value, sig)) throw new ForbiddenException("El link del archivo venció. Recargá la página.");
+            if (!signer.Validate(id, exp.Value, sig)) throw new ForbiddenException("El link del archivo venció. Recarga la página.");
             download = string.Equals(variant, "thumbnail", StringComparison.OrdinalIgnoreCase)
                 ? await files.OpenThumbnailAnyShopAsync(id, ct)
                 : await files.OpenAnyShopAsync(id, ct);
@@ -32,7 +32,7 @@ public sealed class FilesController : ControllerBase
         }
         else
         {
-            if (User.Identity?.IsAuthenticated != true) throw new UnauthorizedException("Iniciá sesión para ver el archivo.");
+            if (User.Identity?.IsAuthenticated != true) throw new UnauthorizedException("Inicia sesión para ver el archivo.");
             download = await files.OpenAsync(CurrentUser.GetShopId(User), id, ct);
             Response.Headers.CacheControl = "private, no-store";
         }

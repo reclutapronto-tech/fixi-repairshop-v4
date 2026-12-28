@@ -275,7 +275,7 @@ public static class DbSeeder
             """),
 
         // ===== FOLLOW-UP =====
-        ("followup.no_response_24h", "Seguimiento 24hs sin respuesta",
+        ("followup.no_response_24h", "Seguimiento 24 h sin respuesta",
             """
             Hola {{customer_first_name}} 👋
             Te escribimos por la orden {{order_code}}.

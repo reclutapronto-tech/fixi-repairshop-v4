@@ -107,7 +107,7 @@ export function NewOrderPage() {
     }
     const priceAmount = agreedPrice.trim() ? parseAmount(agreedPrice) : null
     if (agreedPrice.trim() && (priceAmount === null || priceAmount <= 0)) {
-      setPriceError('Indicá un precio válido mayor a cero, o dejalo vacío.')
+      setPriceError('Indica un precio válido mayor a cero, o déjalo vacío.')
       document.querySelector<HTMLInputElement>('[name="agreedPrice"]')?.focus()
       return
     }

@@ -139,7 +139,7 @@ public sealed class DocumentService
             quote.ValidUntilUtc is null ? null : Local(quote.ValidUntilUtc.Value, tz), Party(customer), DeviceName(device), order.IssueDescription,
             quote.Items.OrderBy(i => i.Position).Select(i => new DocLine(i.Description, i.Quantity, i.UnitPrice, 0, i.LineTotal)).ToList(),
             quote.Subtotal, quote.DiscountAmount, quote.Total, quote.Currency, quote.WarrantyDays, quote.Notes, _links.Tracking(order.PublicToken));
-        return new GeneratedDocument(_pdf.Quote(model), $"cotización-{order.OrderNumber:D6}-v{quote.Version}.pdf");
+        return new GeneratedDocument(_pdf.Quote(model), $"cotizacion-{order.OrderNumber:D6}-v{quote.Version}.pdf");
     }
 
     public async Task<GeneratedDocument> PaymentReceiptAsync(Guid shopId, Guid orderId, Guid paymentId, CancellationToken ct)
@@ -169,7 +169,7 @@ public sealed class DocumentService
         var cashier = await _users.GetByIdAsync(sale.CreatedByUserId, ct);
 
         var footer = sale.Lines.Where(l => l.WarrantyDays is > 0).Select(l => $"Garantía {l.WarrantyDays} días: {l.Description}").ToList();
-        footer.Add("Conservá este ticket para cambios y garantías.");
+        footer.Add("Conserva este ticket para cambios y garantías.");
         var model = new SaleTicketModel(await DocShopAsync(shop, ct), sale.Code, Local(sale.CreatedAtUtc, tz), customer?.FullName,
             sale.Lines.OrderBy(l => l.Position).Select(l => new DocLine(l.Description, l.Quantity, l.UnitPrice, l.DiscountAmount, l.LineTotal)).ToList(),
             sale.Subtotal, sale.DiscountAmount, sale.Total,
@@ -321,7 +321,7 @@ public sealed class DocumentService
     private static string UnlockLabel(UnlockMethod m) => m switch
     {
         UnlockMethod.Pin => "PIN",
-        UnlockMethod.Password => "Contraanticipo",
+        UnlockMethod.Password => "Contraseña",
         UnlockMethod.Pattern => "Patrón",
         _ => "Código"
     };
@@ -331,16 +331,18 @@ public sealed class DocumentService
         CustomerTaxCondition.ResponsableInscripto => "IVA Responsable Inscripto",
         CustomerTaxCondition.Monotributo => "Responsable Monotributo",
         CustomerTaxCondition.Exento => "IVA Exento",
+        CustomerTaxCondition.PersonaFisica => "Persona física",
+        CustomerTaxCondition.PersonaMoral => "Persona moral",
         _ => "Consumidor Final"
     };
 
     private const string DefaultReceptionTerms =
-        "1) La cotización se informa luego del diagnóstico y debe ser aprobado por el cliente antes de reparar. " +
+        "1) La cotización se informa luego del diagnóstico y debe ser aprobada por el cliente antes de reparar. " +
         "2) El local no se responsabiliza por la información almacenada en el equipo: se recomienda realizar un backup. " +
         "3) Los equipos no retirados dentro de los 90 días de notificada su reparación podrán generar cargos de depósito. " +
-        "4) Para retirar el equipo es indispensable presentar este comprobante o una identificación oficial del titular.";
+        "4) Para recoger el equipo es indispensable presentar este comprobante o una identificación oficial del titular.";
 
     private const string DefaultWarrantyTerms =
-        "La garantía cubre fallas dla refacción colocado y de la mano de obra realizada. No cubre golpes, humedad, " +
+        "La garantía cubre fallas de la refacción colocada y de la mano de obra realizada. No cubre golpes, humedad, " +
         "roturas, manipulación por terceros ni problemas de software ajenos a la reparación.";
 }

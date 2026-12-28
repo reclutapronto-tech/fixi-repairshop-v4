@@ -79,16 +79,16 @@ public sealed class AuthService
                 // A rotated token was reused: assume theft and kill the whole session family.
                 if (token.ReplacedByTokenId is not null) await RevokeFamilyAsync(token, "reuse_detected", now, ct);
                 await _uow.SaveChangesAsync(ct);
-                throw new UnauthorizedException("La sesión expiró. Volvé a iniciar sesión.");
+                throw new UnauthorizedException("La sesión expiró. Vuelve a iniciar sesión.");
             }
         }
         else if (token.ExpiresAtUtc <= now)
         {
-            throw new UnauthorizedException("La sesión expiró. Volvé a iniciar sesión.");
+            throw new UnauthorizedException("La sesión expiró. Vuelve a iniciar sesión.");
         }
 
         var user = await _users.GetByIdAsync(token.UserId, ct);
-        if (user is null || !user.IsActive) throw new UnauthorizedException("La sesión expiró. Volvé a iniciar sesión.");
+        if (user is null || !user.IsActive) throw new UnauthorizedException("La sesión expiró. Vuelve a iniciar sesión.");
 
         var shops = await GetAccessibleShopsAsync(user, ct);
         var target = shops.FirstOrDefault(s => s.ShopId == token.ShopId) ?? shops.FirstOrDefault(s => s.IsHome)
@@ -123,7 +123,7 @@ public sealed class AuthService
 
         var shops = await GetAccessibleShopsAsync(user, ct);
         var target = shops.FirstOrDefault(s => s.ShopId == targetShopId)
-                     ?? throw new ForbiddenException("No tenés acceso a esa sucursal.");
+                     ?? throw new ForbiddenException("No tienes acceso a esa sucursal.");
 
         RefreshToken? current = null;
         if (!string.IsNullOrWhiteSpace(rawToken))
@@ -139,7 +139,7 @@ public sealed class AuthService
     {
         var user = await _users.GetByIdAsync(userId, ct) ?? throw new UnauthorizedException("Sesión inválida.");
         var shops = await GetAccessibleShopsAsync(user, ct);
-        var current = shops.FirstOrDefault(s => s.ShopId == shopId) ?? throw new ForbiddenException("No tenés acceso a esa sucursal.");
+        var current = shops.FirstOrDefault(s => s.ShopId == shopId) ?? throw new ForbiddenException("No tienes acceso a esa sucursal.");
         var shop = await _shops.GetByIdAsync(shopId, ct);
         return new MeResponse(
             ToUserResponse(user, current, shop),
@@ -324,7 +324,7 @@ public sealed class AuthService
     {
         if (string.IsNullOrWhiteSpace(rawToken)) throw new UnauthorizedException("No hay una sesión activa.");
         return await _refreshTokens.GetByHashAsync(TokenHasher.Hash(rawToken), ct)
-               ?? throw new UnauthorizedException("La sesión expiró. Volvé a iniciar sesión.");
+               ?? throw new UnauthorizedException("La sesión expiró. Vuelve a iniciar sesión.");
     }
 
     private async Task RevokeFamilyAsync(RefreshToken token, string reason, DateTime now, CancellationToken ct)

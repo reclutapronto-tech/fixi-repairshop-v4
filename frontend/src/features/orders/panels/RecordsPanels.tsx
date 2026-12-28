@@ -399,7 +399,7 @@ export function ChecklistsPanel({ order }: { order: RepairOrder }) {
           <Loading />
         ) : (
           <div className="space-y-3 text-sm">
-            <p className="text-xs text-slate-500">Prueba cada función antes de marcar la orden como lista. Es obligatorio para pasar a “Listo para retirar”.</p>
+            <p className="text-xs text-slate-500">Prueba cada función antes de marcar la orden como lista. Es obligatorio para pasar a “Listo para recoger”.</p>
             <ul className="space-y-1">
               {QA_ITEMS.map((i) => (
                 <li key={i.key} className="flex items-center justify-between gap-2">

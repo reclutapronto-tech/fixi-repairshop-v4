@@ -51,7 +51,7 @@ public sealed class CashController : ControllerBase
     public async Task<IActionResult> Report([FromServices] DocumentService docs, Guid id, CancellationToken ct)
     {
         var doc = await docs.CashReportAsync(CurrentUser.GetShopId(User), id, ct);
-        Response.Headers.ContentDisposition = $"inline; filename=\"{doc.FileName}\"";
+        Response.Headers.ContentDisposition = HttpExtensions.SafeContentDisposition(doc.FileName);
         return File(doc.Content, doc.ContentType);
     }
 }

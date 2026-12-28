@@ -262,7 +262,7 @@ public sealed class RepairOrderService
         var value = (req.Value ?? "").Trim();
         if (req.Method != UnlockMethod.None)
         {
-            if (value.Length is < 1 or > 200) throw new DomainException("Ingresá el código, contraseña o patrón.");
+            if (value.Length is < 1 or > 200) throw new DomainException("Ingresa el código, contraseña o patrón.");
             if (req.Method == UnlockMethod.Pattern && !IsValidPattern(value))
                 throw new DomainException("El patrón debe ser una secuencia de puntos 1-9 sin repetir (ej: 1-5-9-6).");
         }

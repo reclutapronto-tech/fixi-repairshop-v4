@@ -22,8 +22,8 @@ public sealed class RenderOrderMessageService
     private static readonly Regex PercentToken = new(@"%([a-zA-Z0-9_]+)%", RegexOptions.Compiled);
     private static readonly CultureInfo Es = CultureInfo.InvariantCulture;
 
-    // Argentine number format (1.234,56) without depending on ICU culture data (InvariantGlobalization).
-    public static readonly NumberFormatInfo ArNumbers = new() { NumberDecimalSeparator = ",", NumberGroupSeparator = "." };
+    // Mexican number format (1,234.56) without depending on ICU culture data (InvariantGlobalization).
+    public static readonly NumberFormatInfo MxNumbers = new() { NumberDecimalSeparator = ".", NumberGroupSeparator = "," };
 
     private readonly IShopRepository _shops;
     private readonly IMessageTemplateRepository _templates;
@@ -80,7 +80,7 @@ public sealed class RenderOrderMessageService
 
         var tokens = await BuildTokensAsync(shopId, order, ct);
         var title = template?.Title ?? "Aviso";
-        var body = template is null ? BuildFallbackMessage(order, tokens) : ReplaceTokens(template.Body, tokens);
+        var body = CleanupEmptyFields(template is null ? BuildFallbackMessage(order, tokens) : ReplaceTokens(template.Body, tokens));
         var phone = tokens.GetValueOrDefault("customer_whatsapp", "");
         return new MessagePreviewResponse(templateKey, ReplaceTokens(title, tokens), body,
             string.IsNullOrEmpty(phone) ? null : WhatsAppLink(phone, body), tokens.GetValueOrDefault("customer_phone"));
@@ -123,8 +123,8 @@ public sealed class RenderOrderMessageService
         };
 
         // Money: agreed price + extras - payments.
-        var money = info is null ? null : OrderMapping.Financials(order, info, shop?.DefaultCurrency ?? "ARS");
-        var currency = money?.Currency ?? order.QuoteCurrency ?? shop?.DefaultCurrency ?? "ARS";
+        var money = info is null ? null : OrderMapping.Financials(order, info, shop?.DefaultCurrency ?? "MXN");
+        var currency = money?.Currency ?? order.QuoteCurrency ?? shop?.DefaultCurrency ?? "MXN";
         dict["paid_total"] = Format(money?.Paid ?? 0m);
         dict["balance_due"] = Format(Math.Max(0, money?.BalanceDue ?? 0m));
         dict["order_total"] = Format(money?.Total ?? order.QuoteAmount ?? 0m);
@@ -152,7 +152,7 @@ public sealed class RenderOrderMessageService
         dict["customer_name"] = customer?.FullName ?? "";
         dict["customer_first_name"] = customer?.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
         dict["customer_phone"] = customer?.Phone ?? "";
-        dict["customer_whatsapp"] = customer is null ? "" : PhoneNumber.ToWhatsAppDigits(customer.Phone, shop?.PhoneCountryCode ?? "54");
+        dict["customer_whatsapp"] = customer is null ? "" : PhoneNumber.ToWhatsAppDigits(customer.Phone, shop?.PhoneCountryCode ?? "52");
     }
 
     private static void AddDevice(Dictionary<string, string> dict, Device? device)
@@ -203,6 +203,22 @@ public sealed class RenderOrderMessageService
         return sb.ToString();
     }
 
+    /// <summary>
+    /// Quita líneas de plantilla que quedaron vacías porque el taller no configuró el dato
+    /// (ej. "Recoger en: " u "Horario: " sin dirección/horario): el cliente no debe recibir campos vacíos.
+    /// </summary>
+    public static string CleanupEmptyFields(string body)
+    {
+        var lines = (body ?? "").Replace("\r\n", "\n").Split('\n')
+            .Select(l => Regex.Replace(l, @"\s*\(\s*\)\s*$", "").TrimEnd())
+            .Where(l => !Regex.IsMatch(l.Trim(), @"^(Recoger en|Horario|Dirección|Direccion|Ubicación|Ubicacion|Teléfono|Telefono|Saldo|Total|Pagado|Motivo)\s*:\s*$", RegexOptions.IgnoreCase))
+            .Where(l => !Regex.IsMatch(l.Trim(), @"^(Puedes recoger el equipo en|Recoger en)\s*\.?$", RegexOptions.IgnoreCase))
+            .ToList();
+        var text = string.Join("\n", lines);
+        text = Regex.Replace(text, @"\n{3,}", "\n\n");
+        return text.Trim();
+    }
+
     public static string ReplaceTokens(string input, IReadOnlyDictionary<string, string> tokens)
     {
         input ??= "";
@@ -210,7 +226,7 @@ public sealed class RenderOrderMessageService
         return PercentToken.Replace(out1, m => tokens.TryGetValue(m.Groups[1].Value, out var v) ? v : m.Value);
     }
 
-    public static string Format(decimal amount) => amount.ToString("#,0.00", ArNumbers);
+    public static string Format(decimal amount) => amount.ToString("#,0.00", MxNumbers);
 
     public static TimeZoneInfo ResolveTimeZone(string? id)
     {

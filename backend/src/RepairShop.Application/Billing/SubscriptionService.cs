@@ -99,7 +99,7 @@ public sealed class SubscriptionService
     /// <summary>Starts paying for a plan, or switches the plan of a running paid subscription.</summary>
     public async Task<CheckoutResponse> CheckoutAsync(Guid organizationId, Guid userId, CheckoutRequest req, Actor actor, CancellationToken ct)
     {
-        if (!Plans.TryParse(req.Plan, out var planId)) throw new DomainException("Elegí un plan válido.");
+        if (!Plans.TryParse(req.Plan, out var planId)) throw new DomainException("Elige un plan válido.");
         var plan = Plans.Get(planId);
         var now = _clock.UtcNow;
         var sub = await GetSubscriptionAsync(organizationId, ct);
@@ -109,7 +109,7 @@ public sealed class SubscriptionService
             throw new DomainException($"Tienes {branches} sucursales activas y el plan {plan.Name} permite {plan.MaxBranches}. Desactiva sucursales o elige un plan mayor.");
 
         if (sub.Provider == BillingProvider.Manual && sub.Status == SubscriptionStatus.Active)
-            throw new DomainException("Tu plan está bonificado. Escribinos si querés cambiarlo.");
+            throw new DomainException("Tu plan está bonificado. Escríbenos si quieres cambiarlo.");
 
         var currency = CurrencyFor(sub.BillingCountry);
         var price = await _pricing.PriceAsync(planId, currency, ct) ?? throw new DomainException("Ese plan no tiene precio configurado.");
@@ -158,7 +158,7 @@ public sealed class SubscriptionService
     {
         var sub = await GetSubscriptionAsync(organizationId, ct);
         if (!sub.HasLiveProviderSubscription && sub.Provider != BillingProvider.Simulated)
-            throw new DomainException("No tenés una suscripción paga para cancelar.");
+            throw new DomainException("No tienes una suscripción pagada para cancelar.");
         if (sub.Status == SubscriptionStatus.Canceled) throw new DomainException("La suscripción ya está cancelada.");
 
         if (sub.HasLiveProviderSubscription)

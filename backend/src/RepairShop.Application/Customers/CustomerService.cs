@@ -110,7 +110,7 @@ public sealed class CustomerService
     /// <summary>Moves devices, orders, sales and feedback of <paramref name="sourceId"/> to <paramref name="targetId"/> and deletes the source.</summary>
     public async Task<CustomerResponse> MergeAsync(Guid shopId, Guid targetId, Guid sourceId, Actor actor, CancellationToken ct)
     {
-        if (targetId == sourceId) throw new DomainException("Elegí dos clientes distintos.");
+        if (targetId == sourceId) throw new DomainException("Elige dos clientes distintos.");
         var target = await RequireAsync(shopId, targetId, ct);
         var source = await RequireAsync(shopId, sourceId, ct);
 

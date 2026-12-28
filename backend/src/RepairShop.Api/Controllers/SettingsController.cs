@@ -5,6 +5,7 @@ using RepairShop.Api.Security;
 using RepairShop.Application.Admin;
 using RepairShop.Application.Contracts;
 using RepairShop.Application.Files;
+using RepairShop.Application.Security;
 
 namespace RepairShop.Api.Controllers;
 
@@ -19,7 +20,14 @@ public sealed class SettingsController : ControllerBase
 
     [HttpGet]
     public async Task<ActionResult<ApiResponse<ShopSettingsResponse>>> Get(CancellationToken ct)
-        => Ok(Envelope.Ok(await _settings.GetAsync(CurrentUser.GetShopId(User), ct)));
+    {
+        var settings = await _settings.GetAsync(CurrentUser.GetShopId(User), ct);
+        // El personal usa moneda/zona/horario en su trabajo diario, pero la razón social y el RFC
+        // solo los necesita un administrador.
+        var isAdmin = CurrentUser.GetRole(User) is { } role && Permissions.For(role).Contains(Permissions.Admin);
+        if (!isAdmin) settings = settings with { LegalName = null, TaxId = null };
+        return Ok(Envelope.Ok(settings));
+    }
 
     [HttpPut]
     [Authorize(Policy = Policies.AdminOnly)]

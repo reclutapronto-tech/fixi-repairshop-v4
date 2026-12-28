@@ -85,7 +85,9 @@ public sealed record UsePartOnOrderRequest(
     [Required] Guid InventoryItemId,
     [Required] int QuantityUsed,
     decimal? UnitPrice,
-    string? UnitPriceCurrency
+    string? UnitPriceCurrency,
+    // Solo true cuando el taller confirma que es un extra NO incluido en la cotización aprobada.
+    bool ConfirmExtraCharge = false
 );
 
 public sealed record RepairOrderPartUsageResponse(

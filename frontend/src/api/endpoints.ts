@@ -118,7 +118,7 @@ export const ordersApi = {
   qa: (id: T.Guid) => get<T.QaChecklist | null>(`/orders/${id}/qa`),
   saveQa: (id: T.Guid, body: T.QaChecklist & { approve: boolean }) => put<T.QaChecklist>(`/orders/${id}/qa`, body),
   parts: (id: T.Guid) => get<T.PartUsage[]>(`/orders/${id}/parts`),
-  usePart: (id: T.Guid, body: { inventoryItemId: T.Guid; quantityUsed: number; unitPrice?: number | null; unitPriceCurrency?: string | null }) =>
+  usePart: (id: T.Guid, body: { inventoryItemId: T.Guid; quantityUsed: number; unitPrice?: number | null; unitPriceCurrency?: string | null; confirmExtraCharge?: boolean }) =>
     post<T.PartUsage[]>(`/orders/${id}/parts`, body, { idempotencyKey: newIdempotencyKey() }),
   reservations: (id: T.Guid) => get<T.Reservation[]>(`/orders/${id}/reservations`),
   previewMessage: (id: T.Guid, templateKey: string) => get<T.MessagePreview>(`/orders/${id}/messages/preview`, { templateKey }),

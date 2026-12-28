@@ -42,6 +42,7 @@ public sealed class CashRegisterSession : IShopScoped
     {
         if (number <= 0) throw new DomainException("Número de caja inválido.");
         if (openingCash < 0) throw new DomainException("El fondo inicial no puede ser negativo.");
+        Money.EnsureAmount(openingCash, "El fondo inicial");
         if (userId == Guid.Empty) throw new DomainException("La caja debe tener un usuario.");
 
         ShopId = shopId;
@@ -64,6 +65,7 @@ public sealed class CashRegisterSession : IShopScoped
     {
         EnsureOpen();
         if (countedCash < 0) throw new DomainException("El efectivo contado no puede ser negativo.");
+        Money.EnsureAmount(countedCash, "El efectivo contado");
         if (userId == Guid.Empty) throw new DomainException("El cierre debe tener un usuario.");
 
         Status = CashSessionStatus.Closed;

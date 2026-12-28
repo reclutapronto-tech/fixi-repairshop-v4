@@ -78,6 +78,9 @@ builder.Services
     {
         // Enums travel as names ("InProgress", "Cash"); numbers are still accepted on input.
         o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+        // Fechas con offset, sin zona o solo fecha: se normalizan a UTC, nunca 500.
+        o.JsonSerializerOptions.Converters.Add(new UtcDateTimeConverter());
+        o.JsonSerializerOptions.Converters.Add(new NullableUtcDateTimeConverter());
     });
 builder.Services.AddEndpointsApiExplorer();
 
@@ -91,17 +94,18 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
     {
         var errors = ctx.ModelState
             .Where(kv => kv.Value is { Errors.Count: > 0 })
+            .GroupBy(kv => ValidationText.FieldKey(kv.Key))
             .ToDictionary(
-                kv => ValidationText.FieldKey(kv.Key),
-                kv => kv.Value!.Errors.Select(e => ValidationText.Translate(e.ErrorMessage, kv.Key, e.Exception)).Distinct().ToArray());
+                g => g.Key,
+                g => g.SelectMany(kv => kv.Value!.Errors.Select(e => ValidationText.Translate(e.ErrorMessage, kv.Key, e.Exception))).Distinct().ToArray());
 
         var problem = new ValidationProblemDetails(errors)
         {
             Status = StatusCodes.Status400BadRequest,
-            Title = "Revisá los datos ingresados",
+            Title = "Revisa los datos ingresados",
             Detail = errors.Values.SelectMany(v => v).FirstOrDefault(),
             Type = "https://httpstatuses.com/400",
-            Instance = ctx.HttpContext.Request.Path
+            Instance = PathRedaction.Redact(ctx.HttpContext.Request.Path.Value)
         };
         problem.Extensions["traceId"] = ctx.HttpContext.TraceIdentifier;
         var corr = CorrelationIdMiddleware.TryGet(ctx.HttpContext);
@@ -279,11 +283,14 @@ app.UseForwardedHeaders();
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseSerilogRequestLogging(opts =>
 {
+    // Sin el token de seguimiento en logs: se registra la ruta redactada.
+    opts.MessageTemplate = "HTTP {RequestMethod} {RedactedPath} responded {StatusCode} in {Elapsed:0.0000} ms";
     opts.EnrichDiagnosticContext = (diag, http) =>
     {
         var corr = CorrelationIdMiddleware.TryGet(http);
         if (!string.IsNullOrWhiteSpace(corr)) diag.Set("CorrelationId", corr);
         diag.Set("TraceId", http.TraceIdentifier);
+        diag.Set("RedactedPath", PathRedaction.Redact(http.Request.Path.Value));
     };
 });
 
@@ -318,6 +325,8 @@ app.Use(async (ctx, next) =>
     h["X-Content-Type-Options"] = "nosniff";
     h["X-Frame-Options"] = "DENY";
     h["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    if (app.Environment.IsProduction())
+        h["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'";
     await next();
 });
 
@@ -438,6 +447,10 @@ internal static class ValidationText
         if (string.IsNullOrWhiteSpace(message))
             return exception is not null ? $"El campo {FieldKey(key)} tiene un formato inválido." : "Valor inválido.";
 
+        if (message.Contains("fecha", StringComparison.OrdinalIgnoreCase) && message.Contains("no es válida", StringComparison.OrdinalIgnoreCase))
+            return message;
+        if (key is "$" or "body" or "req" || message.Contains("JSON", StringComparison.OrdinalIgnoreCase) && FieldKey(key) == "body")
+            return "El cuerpo de la solicitud no es JSON válido o trae un dato con formato incorrecto. Revisa los datos e inténtalo de nuevo.";
         if (message.StartsWith("The JSON value could not be converted", StringComparison.Ordinal) ||
             message.StartsWith("'", StringComparison.Ordinal) && message.Contains("is an invalid", StringComparison.Ordinal))
             return $"El campo {FieldKey(key)} tiene un formato inválido.";

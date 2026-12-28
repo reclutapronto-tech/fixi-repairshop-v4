@@ -64,22 +64,24 @@ public sealed class SignupService
         if (!req.AcceptTerms) throw new DomainException("Tienes que aceptar los Términos y la Política de privacidad.");
 
         var email = AppUser.NormalizeEmail(req.Email);
-        if (email.Length is < 5 or > 180 || !IsPlausibleEmail(email)) throw new DomainException("Ingresá un email válido.");
+        if (email.Length is < 5 or > 180 || !IsPlausibleEmail(email)) throw new DomainException("Ingresa un correo válido.");
         var shopName = (req.ShopName ?? "").Trim();
-        if (shopName.Length is < 2 or > 120) throw new DomainException("Ingresá el nombre del taller (entre 2 y 120 caracteres).");
+        if (shopName.Length is < 2 or > 120) throw new DomainException("Ingresa el nombre del taller (entre 2 y 120 caracteres).");
         var ownerName = (req.OwnerName ?? "").Trim();
-        if (ownerName.Length is < 2 or > 120) throw new DomainException("Ingresá tu nombre (entre 2 y 120 caracteres).");
+        if (ownerName.Length is < 2 or > 120) throw new DomainException("Ingresa tu nombre (entre 2 y 120 caracteres).");
         PasswordPolicy.Validate(req.Password);
         var country = Subscription.NormalizeCountry(req.Country);
 
         if (await _users.GetByEmailAsync(email, ct) is not null)
-            throw new ConflictException("Ya existe una cuenta con ese email. Iniciá sesión o recuperá tu contraseña.");
+            throw new ConflictException("Ya existe una cuenta con ese email. Inicia sesión o recupera tu contraseña.");
 
         var now = _clock.UtcNow;
         var regional = Regional.For(country, req.TimeZone);
 
         var shop = new Shop(shopName, phone: null, addressLine: null, city: null, country: country, nowUtc: now);
         shop.UpdateRegional(regional.Currency, regional.Currency, regional.PhoneCountryCode, regional.TimeZone, now);
+        if (country == "MX")
+            shop.UpdateBusiness(null, null, RepairShop.Domain.Customers.CustomerTaxCondition.PersonaFisica, null, now);
         var user = new AppUser(shop.Id, email, ownerName, UserRole.Admin, _hasher.Hash(req.Password), now);
         var isMaster = MasterEmails.Contains(email);
         var subscription = isMaster
@@ -114,7 +116,7 @@ public sealed class SignupService
     {
         private static readonly Dictionary<string, (string Phone, string Zone)> Countries = new()
         {
-            ["AR"] = ("54", Shop.DefaultTimeZone),
+            ["AR"] = ("54", "America/Argentina/Buenos_Aires"),
             ["UY"] = ("598", "America/Montevideo"),
             ["PY"] = ("595", "America/Asuncion"),
             ["CL"] = ("56", "America/Santiago"),
@@ -129,7 +131,7 @@ public sealed class SignupService
             ["HN"] = ("504", "America/Tegucigalpa"),
             ["SV"] = ("503", "America/El_Salvador"),
             ["GT"] = ("502", "America/Guatemala"),
-            ["MX"] = ("52", "America/Mexico_City"),
+            ["MX"] = ("52", "America/Monterrey"),
             ["DO"] = ("1", "America/Santo_Domingo"),
             ["PR"] = ("1", "America/Puerto_Rico"),
             ["CU"] = ("53", "America/Havana"),
@@ -148,6 +150,9 @@ public sealed class SignupService
         {
             var known = Countries.TryGetValue(country, out var c);
             var zone = IsValidTimeZone(browserTimeZone) ? browserTimeZone!.Trim() : known ? c.Zone : "UTC";
+            // México: la zona anunciada del taller nuevo es America/Monterrey (misma hora que Mexico_City,
+            // pero es la que se promete). Otras zonas mexicanas reales del navegador se respetan.
+            if (country == "MX" && zone is "America/Mexico_City" or "America/Monterrey") zone = "America/Monterrey";
             return new Regional(country == "MX" ? "MXN" : SubscriptionService.CurrencyFor(country), known ? c.Phone : "1", zone);
         }
 

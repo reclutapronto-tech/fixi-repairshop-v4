@@ -84,10 +84,10 @@ public class MessageRenderingTests
     }
 
     [Theory]
-    [InlineData(1234.5, "1.234,50")]
-    [InlineData(1000000, "1.000.000,00")]
-    [InlineData(0.5, "0,50")]
-    public void Amounts_use_argentine_format(decimal value, string expected) => RenderOrderMessageService.Format(value).Should().Be(expected);
+    [InlineData(1234.5, "1,234.50")]
+    [InlineData(1000000, "1,000,000.00")]
+    [InlineData(0.5, "0.50")]
+    public void Amounts_use_mexican_format(decimal value, string expected) => RenderOrderMessageService.Format(value).Should().Be(expected);
 
     [Fact]
     public void Whatsapp_link_encodes_text()

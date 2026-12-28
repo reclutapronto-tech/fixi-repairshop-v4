@@ -337,7 +337,7 @@ function ItemForm({ item, readOnly, onSaved, onDirtyChange }: { item: InventoryI
     e.preventDefault()
     if (readOnly) return
     if (v.isSellable && price === null) {
-      setErrors({ salePrice: 'Indicá el precio de venta.' })
+      setErrors({ salePrice: 'Indica el precio de venta.' })
       return
     }
     save.mutate()

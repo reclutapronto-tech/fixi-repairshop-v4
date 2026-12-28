@@ -105,6 +105,7 @@ public sealed class Quote : IShopScoped
         foreach (var i in list) _items.Add(new QuoteItem(Id, position++, i));
 
         Subtotal = Money.Round(_items.Sum(x => x.LineTotal));
+        if (Subtotal > Money.MaxTotal) throw new DomainException($"El total de la cotización supera el máximo permitido ({Money.MaxTotal:#,0}). Revisa cantidades y precios.");
         DiscountAmount = Money.Round(discountAmount);
         if (DiscountAmount > Subtotal) throw new DomainException("El descuento no puede superar el subtotal.");
         Total = Money.Round(Subtotal - DiscountAmount);
@@ -128,11 +129,14 @@ public sealed class Quote : IShopScoped
     public void Approve(QuoteDecisionSource source, Guid? userId, string? note, string? ip, DateTime nowUtc)
     {
         if (source == QuoteDecisionSource.CustomerPortal && Status != QuoteStatus.Sent)
-            throw new DomainException("Este cotización ya no está disponible para aprobar.");
-        if (!IsOpen) throw new DomainException("La cotización ya fue decidido.");
+            throw new DomainException("Esta cotización ya no está disponible para aprobar.");
+        if (!IsOpen) throw new DomainException("La cotización ya fue decidida.");
         if (Status == QuoteStatus.Sent && ValidUntilUtc is not null && ValidUntilUtc < nowUtc)
-            throw new DomainException("La cotización está vencido. Pide una nueva al taller.");
+            throw new DomainException("La cotización está vencida. Pide una nueva al taller.");
         EnsureHasItems();
+        // Aprobar en mostrador una cotización en borrador es válido, pero queda constancia de envío:
+        // sin esto quedaba aprobada sin registro de que el cliente la vio.
+        if (Status == QuoteStatus.Draft) { SentAtUtc ??= nowUtc; ValidUntilUtc ??= nowUtc.AddDays(7); }
 
         Decide(QuoteStatus.Approved, source, userId, note, ip, nowUtc);
     }
@@ -140,8 +144,8 @@ public sealed class Quote : IShopScoped
     public void Reject(QuoteDecisionSource source, Guid? userId, string? note, string? ip, DateTime nowUtc)
     {
         if (source == QuoteDecisionSource.CustomerPortal && Status != QuoteStatus.Sent)
-            throw new DomainException("Este cotización ya no está disponible.");
-        if (!IsOpen) throw new DomainException("La cotización ya fue decidido.");
+            throw new DomainException("Esta cotización ya no está disponible.");
+        if (!IsOpen) throw new DomainException("La cotización ya fue decidida.");
         Decide(QuoteStatus.Rejected, source, userId, note, ip, nowUtc);
     }
 
@@ -208,7 +212,9 @@ public sealed class QuoteItem
         if (description.Length < 2) throw new DomainException("Cada ítem de la cotización necesita una descripción.");
         if (description.Length > 200) throw new DomainException("La descripción del ítem es demasiado larga (máx. 200).");
         if (input.Quantity <= 0) throw new DomainException("La cantidad debe ser mayor a 0.");
+        if (input.Quantity > Money.MaxQuantity) throw new DomainException($"La cantidad supera el máximo permitido ({Money.MaxQuantity:#,0}).");
         if (input.UnitPrice < 0) throw new DomainException("El precio no puede ser negativo.");
+        Money.EnsureAmount(input.UnitPrice, "El precio");
         if (!Enum.IsDefined(input.Kind)) throw new DomainException("Tipo de ítem inválido.");
         if (input.Kind != QuoteItemKind.Part && input.InventoryItemId is not null)
             throw new DomainException("Solo las refacciones pueden vincularse al inventario.");

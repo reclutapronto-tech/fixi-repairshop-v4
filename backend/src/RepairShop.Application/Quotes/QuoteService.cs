@@ -236,7 +236,7 @@ public sealed class QuoteService
     private async Task<Quote> RequireQuoteAsync(Guid shopId, Guid orderId, Guid quoteId, CancellationToken ct)
     {
         var quote = await _quotes.GetByIdAsync(shopId, quoteId, ct);
-        if (quote is null || quote.RepairOrderId != orderId) throw new NotFoundException("Cotización no encontrado.");
+        if (quote is null || quote.RepairOrderId != orderId) throw new NotFoundException("Cotización no encontrada.");
         return quote;
     }
 

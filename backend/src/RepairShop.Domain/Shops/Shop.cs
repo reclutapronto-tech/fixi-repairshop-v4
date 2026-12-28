@@ -33,13 +33,13 @@ public sealed class Shop
     // ===== Settings =====
     public string? LegalName { get; private set; }
     public string? TaxId { get; private set; }               // CUIT
-    public CustomerTaxCondition TaxCondition { get; private set; } = CustomerTaxCondition.Monotributo;
+    public CustomerTaxCondition TaxCondition { get; private set; } = CustomerTaxCondition.PersonaFisica;
     public string? Email { get; private set; }
     public Guid? LogoFileId { get; private set; }
 
-    public string DefaultCurrency { get; private set; } = "ARS";
-    public string ReportingCurrency { get; private set; } = "ARS";
-    public string PhoneCountryCode { get; private set; } = "54";
+    public string DefaultCurrency { get; private set; } = "MXN";
+    public string ReportingCurrency { get; private set; } = "MXN";
+    public string PhoneCountryCode { get; private set; } = "52";
     public string TimeZone { get; private set; } = DefaultTimeZone;
 
     public int DefaultWarrantyDays { get; private set; } = 90;
@@ -131,15 +131,21 @@ public sealed class Shop
 
     public void UpdateBusiness(string? legalName, string? taxId, CustomerTaxCondition taxCondition, string? email, DateTime nowUtc)
     {
-        var digits = PhoneNumber.Digits(taxId);
-        if (digits.Length > 0 && !Customer.IsValidCuit(digits))
+        var tax = string.IsNullOrWhiteSpace(taxId) ? null : taxId.Trim().ToUpperInvariant().Replace("-", "").Replace(" ", "");
+        if (tax is not null && tax.Length > 20)
+            throw new DomainException("El RFC/CUIT de la sucursal es demasiado largo (máx. 20 caracteres).");
+        var isMexican = string.Equals(Country, "MX", StringComparison.OrdinalIgnoreCase) || taxCondition is CustomerTaxCondition.PersonaFisica or CustomerTaxCondition.PersonaMoral;
+        if (tax is not null && isMexican && !System.Text.RegularExpressions.Regex.IsMatch(tax, "^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$"))
+            throw new DomainException("El RFC de la sucursal es inválido (12 o 13 caracteres, ej: ABC010203XY1).");
+        if (tax is not null && !isMexican && !Customer.IsValidCuit(PhoneNumber.Digits(tax)))
             throw new DomainException("El CUIT de la sucursal es inválido.");
 
+        if (!Enum.IsDefined(taxCondition)) throw new DomainException("La condición fiscal no es válida.");
         email = string.IsNullOrWhiteSpace(email) ? null : email.Trim().ToLowerInvariant();
-        if (email is not null && !email.Contains('@')) throw new DomainException("El email de la sucursal es inválido.");
+        if (email is not null && (!email.Contains('@') || email.Length > 180)) throw new DomainException("El correo de la sucursal es inválido.");
 
         LegalName = Clean(legalName, 160);
-        TaxId = digits.Length == 0 ? null : digits;
+        TaxId = tax;
         TaxCondition = taxCondition;
         Email = email;
         UpdatedAtUtc = nowUtc;
@@ -156,9 +162,9 @@ public sealed class Shop
         DefaultCurrency = Money.NormalizeCurrency(defaultCurrency);
         ReportingCurrency = Money.NormalizeCurrency(reportingCurrency);
 
-        var cc = PhoneNumber.Digits(phoneCountryCode);
-        if (cc.Length is < 1 or > 4) throw new DomainException("El código de país es inválido.");
-        PhoneCountryCode = cc;
+        if (!PhoneNumber.IsValidCountryCode(phoneCountryCode))
+            throw new DomainException("El código de país no es válido (ej: 52 para México). Sin un código real, los enlaces de WhatsApp salen mal.");
+        PhoneCountryCode = PhoneNumber.Digits(phoneCountryCode);
 
         TimeZone = string.IsNullOrWhiteSpace(timeZone) ? DefaultTimeZone : timeZone.Trim();
         UpdatedAtUtc = nowUtc;
@@ -234,12 +240,14 @@ public sealed class Shop
     private void SetValues(string name, string? phone, string? addressLine, string? city, string? country)
     {
         Name = (name ?? "").Trim();
-        Phone = phone?.Trim();
-        AddressLine = addressLine?.Trim();
-        City = city?.Trim();
-        Country = country?.Trim();
+        Phone = Clean(phone, 40);
+        AddressLine = Clean(addressLine, 200);
+        City = Clean(city, 80);
+        Country = Clean(country, 80);
 
         if (Name.Length < 2)
             throw new DomainException("El nombre de la sucursal es obligatorio (mín. 2 caracteres).");
+        if (Name.Length > 120)
+            throw new DomainException("El nombre del taller es demasiado largo (máx. 120 caracteres).");
     }
 }

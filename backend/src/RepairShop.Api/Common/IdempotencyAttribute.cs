@@ -56,7 +56,7 @@ public sealed class IdempotentAttribute : Attribute, IAsyncActionFilter
                 context.Result = new ContentResult { StatusCode = begin.StatusCode, ContentType = "application/json", Content = begin.ResponseBody ?? "" };
                 return;
             case IdempotencyOutcome.InProgress:
-                context.Result = Problem(http, StatusCodes.Status409Conflict, "Esta operación ya se está procesando. Esperá unos segundos.");
+                context.Result = Problem(http, StatusCodes.Status409Conflict, "Esta operación ya se está procesando. Espera unos segundos.");
                 return;
             case IdempotencyOutcome.Mismatch:
                 context.Result = Problem(http, StatusCodes.Status422UnprocessableEntity, "El Idempotency-Key ya se usó con otros datos.");
@@ -99,7 +99,7 @@ public sealed class IdempotentAttribute : Attribute, IAsyncActionFilter
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant();
 
     private static ObjectResult Problem(HttpContext http, int status, string detail)
-        => new(new ProblemDetails { Status = status, Title = detail, Detail = detail, Instance = http.Request.Path })
+        => new(new ProblemDetails { Status = status, Title = detail, Detail = detail, Instance = PathRedaction.Redact(http.Request.Path.Value) })
         {
             StatusCode = status,
             ContentTypes = { "application/problem+json" }

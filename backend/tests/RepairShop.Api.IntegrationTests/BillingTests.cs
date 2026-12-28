@@ -34,7 +34,7 @@ public sealed class BillingTests
         var settings = await (await owner.Get("/settings")).DataAsync();
         settings.GetProperty("defaultCurrency").GetString().Should().Be("MXN");
         settings.GetProperty("reportingCurrency").GetString().Should().Be("MXN");
-        settings.GetProperty("timeZone").GetString().Should().Be("America/Mexico_City");
+        settings.GetProperty("timeZone").GetString().Should().Be("America/Monterrey");
 
         // The owner works right away (templates were provisioned too).
         await owner.CreateOrderAsync("Pantalla rota");

@@ -73,13 +73,14 @@ public sealed class OrderPaymentService
         var money = await FinancialsAsync(shopId, order, ct);
         var hasCurrency = money.HasAgreedPrice || money.Paid != 0 || money.ExtraCharges > 0;
         if (hasCurrency && currency != money.Currency)
-            throw new DomainException($"La orden se cobra en {money.Currency}: registrá el pago en esa moneda.");
+            throw new DomainException($"La orden se cobra en {money.Currency}: registra el pago en esa moneda.");
 
         var amount = Money.Round(req.Amount);
         if (amount <= 0) throw new DomainException("El importe debe ser mayor a 0.");
+        Money.EnsureAmount(amount, "El pago");
         if (money.HasAgreedPrice && amount > money.BalanceDue)
             throw new DomainException(money.BalanceDue <= 0
-                ? "La orden ya está totalmente paga."
+                ? "La orden ya está totalmente pagada."
                 : $"El pago supera el saldo pendiente ({money.BalanceDue:0.00} {money.Currency}).");
 
         if (externalPaymentId is not null && await _payments.ExistsExternalAsync(shopId, externalPaymentId, ct))
@@ -123,6 +124,7 @@ public sealed class OrderPaymentService
         var alreadyRefunded = await _payments.SumRefundsAsync(shopId, paymentId, ct);
         var amount = Money.Round(req.Amount);
         if (amount <= 0) throw new DomainException("El importe a devolver debe ser mayor a 0.");
+        Money.EnsureAmount(amount, "La devolución");
         if (amount > original.Amount - alreadyRefunded)
             throw new DomainException($"Solo quedan {original.Amount - alreadyRefunded:0.00} {original.Currency} por devolver de ese pago.");
 

@@ -6,8 +6,10 @@ using Microsoft.Extensions.Options;
 using RepairShop.Api.Billing;
 using RepairShop.Api.Common;
 using RepairShop.Api.Security;
+using RepairShop.Application.Abstractions;
 using RepairShop.Application.Billing;
 using RepairShop.Application.Contracts;
+using RepairShop.Application.Security;
 
 namespace RepairShop.Api.Controllers;
 
@@ -37,19 +39,27 @@ public sealed class BillingController : ControllerBase
     [HttpGet("config")]
     [AllowAnonymous]
     [EnableRateLimiting(RateLimits.Public)]
-    public ActionResult<ApiResponse<BillingConfigResponse>> Config([FromServices] IOptions<BillingOptions> options)
+    public ActionResult<ApiResponse<BillingConfigResponse>> Config([FromServices] IOptions<BillingOptions> options, [FromServices] IIntegrationStatus integrations)
     {
         var o = options.Value;
         return Ok(Envelope.Ok(new BillingConfigResponse(
             o.SignupEnabled,
             o.TrialDays,
             o.Paddle.IsConfigured ? o.Paddle.ClientToken : null,
-            o.Paddle.IsProduction ? "production" : "sandbox")));
+            o.Paddle.IsProduction ? "production" : "sandbox",
+            integrations.IsChannelConfigured(RepairShop.Domain.Notifications.NotificationChannel.Email))));
     }
 
     [HttpGet("subscription")]
     public async Task<ActionResult<ApiResponse<SubscriptionResponse>>> Get(CancellationToken ct)
-        => Ok(Envelope.Ok(await _subscriptions.GetAsync(CurrentUser.GetOrganizationId(User), CurrentUser.GetUserId(User), ct)));
+    {
+        var sub = await _subscriptions.GetAsync(CurrentUser.GetOrganizationId(User), CurrentUser.GetUserId(User), ct);
+        // El personal no administrador solo necesita saber si la cuenta está en prueba/modo consulta
+        // (banner), no cuánto paga el taller ni con qué proveedor.
+        var isAdmin = CurrentUser.GetRole(User) is { } role && Permissions.For(role).Contains(Permissions.Admin);
+        if (!isAdmin) sub = sub with { Amount = null, Currency = null, Provider = "", CanManageAtProvider = false, CheckoutAvailable = false };
+        return Ok(Envelope.Ok(sub));
+    }
 
     [HttpPost("checkout")]
     [Authorize(Policy = Policies.AdminOnly)]
@@ -102,4 +112,4 @@ public sealed class BillingController : ControllerBase
     }
 }
 
-public sealed record BillingConfigResponse(bool SignupEnabled, int TrialDays, string? PaddleClientToken, string PaddleEnvironment);
+public sealed record BillingConfigResponse(bool SignupEnabled, int TrialDays, string? PaddleClientToken, string PaddleEnvironment, bool EmailConfigured = false);

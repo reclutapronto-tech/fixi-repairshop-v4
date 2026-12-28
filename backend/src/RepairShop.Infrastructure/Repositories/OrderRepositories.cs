@@ -49,20 +49,24 @@ public sealed class RepairOrderRepository : IRepairOrderRepository
         if (!string.IsNullOrWhiteSpace(options.Q))
         {
             var term = options.Q.Trim();
-            var pattern = Like.Contains(term);
+            var pattern = Like.ContainsUnaccented(term);
+            var digits = PhoneNumber.Digits(term);
+            var phonePattern = digits.Length >= 4 ? Like.Contains(digits.Length > 8 ? digits[^8..] : digits) : null;
+            var phoneSeq = digits.Length >= 4 ? Like.DigitsSequence(digits) : null;
             var numberText = term.TrimStart('#').TrimStart('0');
             var hasNumber = int.TryParse(numberText.Length == 0 ? "0" : numberText, out var number) && number > 0;
 
             q = q.Where(x =>
                 (hasNumber && x.OrderNumber == number)
-                || EF.Functions.ILike(x.IssueDescription, pattern)
-                || (x.Notes != null && EF.Functions.ILike(x.Notes, pattern))
-                || (x.IssueCategory != null && EF.Functions.ILike(x.IssueCategory, pattern))
-                || db.Customers.Any(c => c.Id == x.CustomerId && (EF.Functions.ILike(c.FullName, pattern) || EF.Functions.ILike(c.Phone, pattern)))
+                || EF.Functions.ILike(RepairShopDbContext.Unaccent(x.IssueDescription), pattern)
+                || (x.Notes != null && EF.Functions.ILike(RepairShopDbContext.Unaccent(x.Notes), pattern))
+                || (x.IssueCategory != null && EF.Functions.ILike(RepairShopDbContext.Unaccent(x.IssueCategory), pattern))
+                || db.Customers.Any(c => c.Id == x.CustomerId && (EF.Functions.ILike(RepairShopDbContext.Unaccent(c.FullName), pattern) || EF.Functions.ILike(c.Phone, pattern) || (phoneSeq != null && EF.Functions.ILike(c.Phone, phoneSeq))
+                    || (phonePattern != null && EF.Functions.ILike(c.PhoneKey, phonePattern))))
                 || db.Devices.Any(d => d.Id == x.DeviceId && (
-                    EF.Functions.ILike(d.Brand, pattern)
-                    || EF.Functions.ILike(d.Model, pattern)
-                    || (d.Label != null && EF.Functions.ILike(d.Label, pattern))
+                    EF.Functions.ILike(RepairShopDbContext.Unaccent(d.Brand), pattern)
+                    || EF.Functions.ILike(RepairShopDbContext.Unaccent(d.Model), pattern)
+                    || (d.Label != null && EF.Functions.ILike(RepairShopDbContext.Unaccent(d.Label), pattern))
                     || (d.SerialNumber != null && EF.Functions.ILike(d.SerialNumber, pattern))
                     || (d.Imei != null && EF.Functions.ILike(d.Imei, pattern)))));
         }

@@ -443,7 +443,7 @@ function DeliverySignatureDialog({ order, onClose }: { order: RepairOrder; onClo
     <Modal
       open
       onClose={onClose}
-      title="Firma de retiro"
+      title="Firma de entrega"
       description="El cliente confirma que retira el equipo funcionando."
       footer={
         <>

@@ -68,6 +68,8 @@ public sealed class Customer : IShopScoped
 
         Email = email;
         Address = string.IsNullOrWhiteSpace(address) ? null : address.Trim();
+        if (Address is not null && Address.Length > 200)
+            throw new DomainException("La dirección es demasiado larga (máx. 200 caracteres).");
         Tags = NormalizeTags(tags);
         UpdatedAtUtc = nowUtc;
     }
@@ -107,7 +109,10 @@ public sealed class Customer : IShopScoped
         PhoneKey = PhoneNumber.Key(Phone);
 
         if (FullName.Length < 3) throw new DomainException("El nombre del cliente es obligatorio (mín. 3 caracteres).");
+        if (FullName.Length > 120) throw new DomainException("El nombre del cliente es demasiado largo (máx. 120 caracteres).");
         if (Phone.Length < 6) throw new DomainException("El teléfono del cliente es obligatorio (mín. 6 caracteres).");
+        if (Phone.Length > 40) throw new DomainException("El teléfono es demasiado largo (máx. 40 caracteres).");
+        if (Notes is not null && Notes.Length > 500) throw new DomainException("Las notas son demasiado largas (máx. 500 caracteres).");
     }
 
     private static string? NormalizeTags(string? tags)
@@ -151,5 +156,8 @@ public enum CustomerTaxCondition
     ConsumidorFinal = 0,
     ResponsableInscripto = 1,
     Monotributo = 2,
-    Exento = 3
+    Exento = 3,
+    // México: la condición fiscal del taller/cliente no es Monotributo.
+    PersonaFisica = 4,
+    PersonaMoral = 5
 }

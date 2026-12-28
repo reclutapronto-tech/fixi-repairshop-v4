@@ -195,7 +195,7 @@ function StatusCard({ data }: { data: PublicTracking }) {
       </dl>
       {o.status === 'Ready' ? (
         <Alert tone="green" className="mt-4" title="¡Tu equipo está listo!">
-          {data.shop.pickupHours ? `Puedes retirarlo ${data.shop.pickupHours}.` : 'Ya puedes pasar a retirarlo.'}
+          {data.shop.pickupHours ? `Puedes recogerlo ${data.shop.pickupHours}.` : 'Ya puedes pasar a recogerlo.'}
           {data.shop.address ? ` Dirección: ${data.shop.address}.` : ''}
         </Alert>
       ) : null}
@@ -280,7 +280,7 @@ function QuoteCard({ token, data }: { token: string; data: PublicTracking }) {
           size="sm"
           onClose={() => setDeciding(null)}
           title={deciding === 'approve' ? '¿Apruebas la cotización?' : '¿Rechazas la cotización?'}
-          description={deciding === 'approve' ? `Total ${money(quote.total, quote.currency)}. El taller empieza la reparación.` : 'Te avisamos cuando puedas retirar el equipo.'}
+          description={deciding === 'approve' ? `Total ${money(quote.total, quote.currency)}. El taller empieza la reparación.` : 'Te avisamos cuando puedas recoger el equipo.'}
           footer={
             <>
               <Button onClick={() => setDeciding(null)}>Volver</Button>

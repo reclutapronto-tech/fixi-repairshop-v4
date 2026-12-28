@@ -6,7 +6,7 @@ export const ORDER_STATUS: Record<OrderStatus, { label: string; tone: Tone }> = 
   WaitingParts: { label: 'Esperando refacción', tone: 'amber' },
   InProgress: { label: 'En reparación', tone: 'blue' },
   Testing: { label: 'En pruebas', tone: 'violet' },
-  Ready: { label: 'Listo para retirar', tone: 'emerald' },
+  Ready: { label: 'Listo para recoger', tone: 'emerald' },
   Delivered: { label: 'Entregado', tone: 'green' },
   Cancelled: { label: 'Cancelado', tone: 'rose' },
 }
@@ -64,12 +64,14 @@ export const TAX_CONDITION: Record<TaxCondition, string> = {
   ResponsableInscripto: 'Responsable inscripto',
   Monotributo: 'Monotributo',
   Exento: 'Exento',
+  PersonaFisica: 'Persona física',
+  PersonaMoral: 'Persona moral',
 }
 
 export const UNLOCK_METHOD: Record<UnlockMethod, string> = {
   None: 'Sin bloqueo / no informado',
   Pin: 'PIN',
-  Password: 'Contraanticipo',
+  Password: 'Contraseña',
   Pattern: 'Patrón',
 }
 

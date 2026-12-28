@@ -1,5 +1,6 @@
 using FluentValidation;
 using RepairShop.Application.Contracts;
+using RepairShop.Domain.Common;
 
 namespace RepairShop.Api.Validation;
 
@@ -7,12 +8,12 @@ public sealed class CreateInventoryItemRequestValidator : AbstractValidator<Crea
 {
     public CreateInventoryItemRequestValidator()
     {
-        RuleFor(x => x.Sku).NotEmpty().MinimumLength(2).MaximumLength(64).WithName("El SKU");
-        RuleFor(x => x.Name).NotEmpty().MinimumLength(2).MaximumLength(200).WithName("El nombre");
-        RuleFor(x => x.InitialQuantity).GreaterThanOrEqualTo(0).WithName("El stock inicial");
-        RuleFor(x => x.UnitCost).GreaterThanOrEqualTo(0).When(x => x.UnitCost is not null).WithName("El costo");
-        RuleFor(x => x.SalePrice).GreaterThanOrEqualTo(0).When(x => x.SalePrice is not null).WithName("El precio de venta");
-        RuleFor(x => x.MinStock).GreaterThanOrEqualTo(0).WithName("El stock mínimo");
+        RuleFor(x => x.Sku).NotEmpty().MinimumLength(2).MaximumLength(60).WithName("El SKU");
+        RuleFor(x => x.Name).NotEmpty().MinimumLength(2).MaximumLength(160).WithName("El nombre");
+        RuleFor(x => x.InitialQuantity).InclusiveBetween(0, 1_000_000).WithName("El stock inicial");
+        RuleFor(x => x.UnitCost).InclusiveBetween(0, Money.MaxAmount).When(x => x.UnitCost is not null).WithName("El costo");
+        RuleFor(x => x.SalePrice).InclusiveBetween(0, Money.MaxAmount).When(x => x.SalePrice is not null).WithName("El precio de venta");
+        RuleFor(x => x.MinStock).InclusiveBetween(0, 1_000_000).WithName("El stock mínimo");
         RuleFor(x => x.Barcode).MaximumLength(64).WithName("El código de barras");
     }
 }
@@ -21,10 +22,10 @@ public sealed class UpdateInventoryItemRequestValidator : AbstractValidator<Upda
 {
     public UpdateInventoryItemRequestValidator()
     {
-        RuleFor(x => x.Name).NotEmpty().MinimumLength(2).MaximumLength(200).WithName("El nombre");
-        RuleFor(x => x.UnitCost).GreaterThanOrEqualTo(0).When(x => x.UnitCost is not null).WithName("El costo");
-        RuleFor(x => x.SalePrice).GreaterThanOrEqualTo(0).When(x => x.SalePrice is not null).WithName("El precio de venta");
-        RuleFor(x => x.MinStock).GreaterThanOrEqualTo(0).WithName("El stock mínimo");
+        RuleFor(x => x.Name).NotEmpty().MinimumLength(2).MaximumLength(160).WithName("El nombre");
+        RuleFor(x => x.UnitCost).InclusiveBetween(0, Money.MaxAmount).When(x => x.UnitCost is not null).WithName("El costo");
+        RuleFor(x => x.SalePrice).InclusiveBetween(0, Money.MaxAmount).When(x => x.SalePrice is not null).WithName("El precio de venta");
+        RuleFor(x => x.MinStock).InclusiveBetween(0, 1_000_000).WithName("El stock mínimo");
         RuleFor(x => x.Barcode).MaximumLength(64).WithName("El código de barras");
     }
 }
@@ -34,7 +35,7 @@ public sealed class CreateInventoryAdjustmentRequestValidator : AbstractValidato
     public CreateInventoryAdjustmentRequestValidator()
     {
         RuleFor(x => x.Type).IsInEnum().WithName("El tipo de movimiento");
-        RuleFor(x => x.DeltaQuantity).NotEqual(0).WithName("La cantidad");
+        RuleFor(x => x.DeltaQuantity).NotEqual(0).InclusiveBetween(-1_000_000, 1_000_000).WithName("La cantidad");
         RuleFor(x => x.Reason).MaximumLength(200).WithName("El motivo");
     }
 }
@@ -44,8 +45,8 @@ public sealed class UsePartOnOrderRequestValidator : AbstractValidator<UsePartOn
     public UsePartOnOrderRequestValidator()
     {
         RuleFor(x => x.InventoryItemId).NotEmpty().WithName("La refacción");
-        RuleFor(x => x.QuantityUsed).GreaterThan(0).WithName("La cantidad");
-        RuleFor(x => x.UnitPrice).GreaterThanOrEqualTo(0).When(x => x.UnitPrice is not null).WithName("El precio");
+        RuleFor(x => x.QuantityUsed).InclusiveBetween(1, 10_000).WithName("La cantidad");
+        RuleFor(x => x.UnitPrice).InclusiveBetween(0, Money.MaxAmount).When(x => x.UnitPrice is not null).WithName("El precio");
     }
 }
 
@@ -53,23 +54,23 @@ public sealed class CreateSaleRequestValidator : AbstractValidator<CreateSaleReq
 {
     public CreateSaleRequestValidator()
     {
-        RuleFor(x => x.Lines).NotEmpty().WithMessage("Agregá al menos un producto a la venta.");
+        RuleFor(x => x.Lines).NotEmpty().WithMessage("Agrega al menos un producto a la venta.");
         RuleForEach(x => x.Lines).ChildRules(line =>
         {
-            line.RuleFor(l => l.Quantity).GreaterThan(0).WithName("La cantidad");
-            line.RuleFor(l => l.UnitPrice).GreaterThanOrEqualTo(0).When(l => l.UnitPrice is not null).WithName("El precio");
-            line.RuleFor(l => l.DiscountAmount).GreaterThanOrEqualTo(0).WithName("El descuento");
+            line.RuleFor(l => l.Quantity).InclusiveBetween(1, 10_000).WithName("La cantidad");
+            line.RuleFor(l => l.UnitPrice).InclusiveBetween(0, Money.MaxAmount).When(l => l.UnitPrice is not null).WithName("El precio");
+            line.RuleFor(l => l.DiscountAmount).InclusiveBetween(0, Money.MaxAmount).WithName("El descuento");
             line.RuleFor(l => l.DiscountPercent).InclusiveBetween(0, 100).When(l => l.DiscountPercent is not null).WithName("El descuento (%)");
             line.RuleFor(l => l.Description).NotEmpty().When(l => l.InventoryItemId is null)
                 .WithMessage("Los ítems sin producto de inventario necesitan una descripción.");
         });
-        RuleFor(x => x.Payments).NotEmpty().WithMessage("Indicá al menos un medio de pago.");
+        RuleFor(x => x.Payments).NotEmpty().WithMessage("Indica al menos un medio de pago.");
         RuleForEach(x => x.Payments).ChildRules(p =>
         {
             p.RuleFor(x => x.Method).IsInEnum().WithName("El medio de pago");
-            p.RuleFor(x => x.Amount).GreaterThan(0).WithName("El monto");
+            p.RuleFor(x => x.Amount).GreaterThan(0).LessThanOrEqualTo(Money.MaxAmount).WithName("El monto");
         });
-        RuleFor(x => x.DiscountAmount).GreaterThanOrEqualTo(0).WithName("El descuento");
+        RuleFor(x => x.DiscountAmount).InclusiveBetween(0, Money.MaxAmount).WithName("El descuento");
         RuleFor(x => x.DiscountPercent).InclusiveBetween(0, 100).When(x => x.DiscountPercent is not null).WithName("El descuento (%)");
         RuleFor(x => x.Notes).MaximumLength(500).WithName("Las notas");
     }
@@ -80,7 +81,7 @@ public sealed class CreateCashMovementRequestValidator : AbstractValidator<Creat
     public CreateCashMovementRequestValidator()
     {
         RuleFor(x => x.Type).IsInEnum().WithName("El tipo de movimiento");
-        RuleFor(x => x.Amount).GreaterThan(0).WithName("El monto");
+        RuleFor(x => x.Amount).GreaterThan(0).LessThanOrEqualTo(Money.MaxAmount).WithName("El monto");
         RuleFor(x => x.Description).NotEmpty().MinimumLength(2).MaximumLength(200).WithName("La descripción");
     }
 }
@@ -90,13 +91,13 @@ public sealed class SavePurchaseOrderRequestValidator : AbstractValidator<SavePu
     public SavePurchaseOrderRequestValidator()
     {
         RuleFor(x => x.SupplierId).NotEmpty().WithName("El proveedor");
-        RuleFor(x => x.Currency).NotEmpty().Length(3).WithName("La moneda");
+        RuleFor(x => x.Currency).NotEmpty().Must(c => Money.IsKnownCurrency(c)).WithMessage("La moneda no es válida. Usa un código real de 3 letras (ej: MXN, USD).");
         RuleFor(x => x.Lines).NotEmpty().WithMessage("La orden de compra necesita al menos un ítem.");
         RuleForEach(x => x.Lines).ChildRules(l =>
         {
             l.RuleFor(x => x.InventoryItemId).NotEmpty().WithName("El ítem");
-            l.RuleFor(x => x.Quantity).GreaterThan(0).WithName("La cantidad");
-            l.RuleFor(x => x.UnitCost).GreaterThanOrEqualTo(0).WithName("El costo");
+            l.RuleFor(x => x.Quantity).InclusiveBetween(1, 100_000).WithName("La cantidad");
+            l.RuleFor(x => x.UnitCost).InclusiveBetween(0, Money.MaxAmount).WithName("El costo");
         });
     }
 }

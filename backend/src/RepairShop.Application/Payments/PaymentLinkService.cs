@@ -113,16 +113,19 @@ public sealed class PaymentLinkService
     public async Task<bool> HandleWebhookAsync(Guid shopId, MercadoPagoNotification n, CancellationToken ct)
     {
         var integration = await _integrations.GetAsync(shopId, ct);
-        if (integration?.MercadoPagoAccessTokenProtected is null) return true; // nothing to do, but don't make MP retry forever
-
-        if (integration.MercadoPagoWebhookSecretProtected is not null)
+        // Sin Mercado Pago configurado o sin secreto de webhook, ninguna notificación es confiable: 401 siempre.
+        // (Antes se aceptaba con 200 y eso ocultaba errores de configuración.)
+        if (integration?.MercadoPagoAccessTokenProtected is null || integration.MercadoPagoWebhookSecretProtected is null)
         {
-            var secret = _protector.Unprotect(integration.MercadoPagoWebhookSecretProtected);
-            if (!MercadoPagoSignature.IsValid(secret, n.Signature, n.RequestId, n.DataId, _clock.UtcNow, TimeSpan.FromMinutes(30)))
-            {
-                _logger.LogWarning("Rejected Mercado Pago webhook with invalid signature for shop {ShopId}.", shopId);
-                return false;
-            }
+            _logger.LogWarning("Rejected Mercado Pago webhook for shop {ShopId}: Mercado Pago no está configurado.", shopId);
+            return false;
+        }
+
+        var secret = _protector.Unprotect(integration.MercadoPagoWebhookSecretProtected);
+        if (!MercadoPagoSignature.IsValid(secret, n.Signature, n.RequestId, n.DataId, _clock.UtcNow, TimeSpan.FromMinutes(30)))
+        {
+            _logger.LogWarning("Rejected Mercado Pago webhook with invalid signature for shop {ShopId}.", shopId);
+            return false;
         }
 
         if (!string.Equals(n.Type, "payment", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(n.DataId)) return true;

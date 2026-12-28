@@ -91,7 +91,12 @@ public sealed class Device : IShopScoped
         Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
 
         if (Brand.Length < 2) throw new DomainException("La marca del equipo es obligatoria.");
+        if (Brand.Length > 60) throw new DomainException("La marca es demasiado larga (máx. 60 caracteres).");
         if (Model.Length < 2) throw new DomainException("El modelo del equipo es obligatorio.");
+        if (Model.Length > 60) throw new DomainException("El modelo es demasiado largo (máx. 60 caracteres).");
+        if (Label is not null && Label.Length > 120) throw new DomainException("La etiqueta es demasiado larga (máx. 120 caracteres).");
+        if (SerialNumber is not null && SerialNumber.Length > 80) throw new DomainException("El número de serie es demasiado largo (máx. 80 caracteres).");
+        if (Notes is not null && Notes.Length > 500) throw new DomainException("Las notas son demasiado largas (máx. 500 caracteres).");
     }
 }
 

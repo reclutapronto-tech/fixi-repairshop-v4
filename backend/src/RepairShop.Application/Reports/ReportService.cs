@@ -327,7 +327,7 @@ public sealed class ReportService
 
     private static IReadOnlyList<SheetData> QuoteSheets(QuoteStatsReport r) => new[]
     {
-        new SheetData("Cotizacións", new[] { "Total", "Aprobados", "Rechazados", "Vencidos", "Pendientes", "Tasa de aprobación %" },
+        new SheetData("Cotizaciones", new[] { "Total", "Aprobados", "Rechazados", "Vencidos", "Pendientes", "Tasa de aprobación %" },
             new List<object?[]> { new object?[] { r.Total, r.Approved, r.Rejected, r.Expired, r.Pending, r.ApprovalRate } })
     };
 

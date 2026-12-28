@@ -68,7 +68,7 @@ public sealed class SubscriptionGateFilter : IAsyncActionFilter
         if (!access!.HasFullAccess && !HttpMethods.IsGet(http.Request.Method) && !HttpMethods.IsHead(http.Request.Method))
         {
             throw new PaymentRequiredException(PaymentRequiredException.SubscriptionInactive,
-                "Tu cuenta está en modo consulta porque la prueba gratis o la suscripción terminó. Elegí un plan para seguir cargando datos.");
+                "Tu cuenta está en modo consulta porque la prueba gratis o la suscripción terminó. Elige un plan para seguir cargando datos.");
         }
 
         await next();

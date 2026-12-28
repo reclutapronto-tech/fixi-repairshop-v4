@@ -108,7 +108,7 @@ public sealed class CommandCenterTests(ApiFactory factory)
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<RepairShopDbContext>();
         var shop = await db.Shops.SingleAsync(s => s.Id == Guid.Parse(row.Str("id")));
-        shop.DefaultCurrency.Should().Be("MXN"); shop.TimeZone.Should().Be("America/Mexico_City");
+        shop.DefaultCurrency.Should().Be("MXN"); shop.TimeZone.Should().Be("America/Monterrey");
         var sub = await db.Subscriptions.SingleAsync(s => s.OrganizationId == shop.OrganizationId);
         (sub.TrialEndsAtUtc - sub.CreatedAtUtc).Should().Be(TimeSpan.FromDays(15));
         var user = await db.Users.SingleAsync(u => u.Email == email);

@@ -33,9 +33,9 @@ public sealed class ProblemDetailsMiddleware : IMiddleware
             var correlationId = CorrelationIdMiddleware.TryGet(context);
 
             if (status >= 500)
-                _logger.LogError(ex, "Unhandled exception for {Method} {Path}. CorrelationId={CorrelationId}", context.Request.Method, context.Request.Path.Value, correlationId);
+                _logger.LogError(ex, "Unhandled exception for {Method} {Path}. CorrelationId={CorrelationId}", context.Request.Method, PathRedaction.Redact(context.Request.Path.Value), correlationId);
             else
-                _logger.LogInformation("Request {Method} {Path} failed with {Status}: {Message}", context.Request.Method, context.Request.Path.Value, status, ex.Message);
+                _logger.LogInformation("Request {Method} {Path} failed with {Status}: {Message}", context.Request.Method, PathRedaction.Redact(context.Request.Path.Value), status, ex.Message);
 
             if (context.Response.HasStarted) throw;
 
@@ -43,8 +43,8 @@ public sealed class ProblemDetailsMiddleware : IMiddleware
             {
                 Status = status,
                 Title = title,
-                Detail = expose ? ex.Message : _env.IsDevelopment() ? ex.ToString() : "Ocurrió un error inesperado. Si persiste, informá el código de seguimiento.",
-                Instance = context.Request.Path,
+                Detail = expose ? ex.Message : _env.IsDevelopment() ? ex.ToString() : "Ocurrió un error inesperado. Si persiste, informa el código de seguimiento.",
+                Instance = PathRedaction.Redact(context.Request.Path.Value),
                 Type = $"https://httpstatuses.com/{status}"
             };
 

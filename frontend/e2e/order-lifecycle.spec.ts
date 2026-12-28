@@ -32,7 +32,7 @@ test('an order goes from reception to delivery: quote, QA, payment and warranty'
   await page.getByRole('button', { name: 'Aprobar control' }).click()
   await expect(page.getByText(/^Aprobado/).first()).toBeVisible()
 
-  await moveOrderTo(page, 'Listo para retirar')
+  await moveOrderTo(page, 'Listo para recoger')
 
   // Pay the balance, then deliver.
   await page.getByRole('tab', { name: /^Pagos/ }).click()
@@ -48,7 +48,7 @@ test('an order goes from reception to delivery: quote, QA, payment and warranty'
   // History keeps every step.
   await page.goto(orderUrl + '?tab=history')
   await page.getByRole('tab', { name: /^Historial/ }).click()
-  for (const label of ['En diagnóstico', 'En reparación', 'Listo para retirar', 'Entregado']) await expect(page.getByText(label).first()).toBeVisible()
+  for (const label of ['En diagnóstico', 'En reparación', 'Listo para recoger', 'Entregado']) await expect(page.getByText(label).first()).toBeVisible()
   expect(code).toMatch(/^#\d+$/)
 })
 

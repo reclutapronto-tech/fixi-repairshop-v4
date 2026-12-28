@@ -214,7 +214,7 @@ export function ImportDialog({ kind, onClose }: { kind: 'customers' | 'inventory
       size="lg"
       onClose={onClose}
       title={kind === 'customers' ? 'Importar clientes' : 'Importar inventario'}
-      description="Subí un Excel (.xlsx) o CSV. Primero se valida sin guardar nada."
+      description="Sube un Excel (.xlsx) o CSV. Primero se valida sin guardar nada."
       footer={
         <>
           <Button onClick={onClose}>Cerrar</Button>

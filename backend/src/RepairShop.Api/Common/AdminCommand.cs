@@ -87,7 +87,7 @@ internal static class AdminCommand
         else
         {
             if (subscription.HasLiveProviderSubscription)
-                Console.WriteLine($"Atención: la organización tiene una suscripción paga en {subscription.Provider} ({subscription.ProviderSubscriptionId}). Cancelala allá para que no se le siga cobrando.");
+                Console.WriteLine($"Atención: la organización tiene una suscripción pagada en {subscription.Provider} ({subscription.ProviderSubscriptionId}). Cancélala allá para que no se le siga cobrando.");
             subscription.GrantComplimentary(planId, now);
         }
 
@@ -146,7 +146,7 @@ internal static class AdminCommand
 
         await db.SaveChangesAsync();
         Console.WriteLine();
-        Console.WriteLine($"Abrí este link para elegir la contraseña (vence {expires:dd/MM/yyyy HH:mm} UTC, se usa una sola vez):");
+        Console.WriteLine($"Abre este enlace para elegir la contraseña (vence {expires:dd/MM/yyyy HH:mm} UTC, se usa una sola vez):");
         Console.WriteLine(url);
         return 0;
     }

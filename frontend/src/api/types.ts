@@ -40,7 +40,7 @@ export type UnlockMethod = 'None' | 'Pin' | 'Password' | 'Pattern'
 export type CloudLockStatus = 'Unknown' | 'Off' | 'On'
 export type QuoteItemKind = 'Labor' | 'Part' | 'Other'
 export type DocumentType = 'None' | 'Dni' | 'Cuit' | 'Cuil' | 'Passport'
-export type TaxCondition = 'ConsumidorFinal' | 'ResponsableInscripto' | 'Monotributo' | 'Exento'
+export type TaxCondition = 'ConsumidorFinal' | 'ResponsableInscripto' | 'Monotributo' | 'Exento' | 'PersonaFisica' | 'PersonaMoral'
 export type AdjustmentType = 'Manual' | 'Purchase' | 'Sale' | 'Consumption' | 'Correction' | 'Return' | 'TransferOut' | 'TransferIn'
 export type CashMovementType = 'Sale' | 'OrderPayment' | 'Income' | 'Expense' | 'Withdrawal' | 'Refund'
 export type OutboxStatus = 'Pending' | 'Processing' | 'Sent' | 'Failed' | 'Cancelled'
@@ -1181,6 +1181,7 @@ export interface BillingConfig {
   trialDays: number
   paddleClientToken: string | null
   paddleEnvironment: 'sandbox' | 'production'
+  emailConfigured?: boolean
 }
 
 export interface Subscription {

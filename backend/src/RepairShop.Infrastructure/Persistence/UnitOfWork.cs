@@ -93,7 +93,7 @@ public sealed class UnitOfWork : IUnitOfWork
 public sealed class ConcurrencyConflictException : ConflictException
 {
     public ConcurrencyConflictException(Exception inner)
-        : base("El registro fue modificado por otra persona mientras lo editabas. Actualizá la pantalla e intentá de nuevo.", inner)
+        : base("El registro fue modificado por otra persona mientras lo editabas. Actualiza la pantalla e inténtalo de nuevo.", inner)
     {
     }
 }

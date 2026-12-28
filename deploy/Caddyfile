@@ -34,6 +34,7 @@
 			# Camera only for this site: barcode scanning at the point of sale.
 			Permissions-Policy "camera=(self), microphone=(), geolocation=()"
 			Strict-Transport-Security "max-age=31536000"
+			Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.paddle.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://cdn.paddle.com https://*.paddle.com; frame-src https://*.paddle.com; worker-src 'self'; manifest-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self' https://*.mercadopago.com.mx https://*.mercadopago.com; frame-ancestors 'none'"
 			-Server
 		}
 		# Hashed build files never change; everything else (index.html, sw.js) is revalidated so a deploy
@@ -42,7 +43,20 @@
 		header @assets Cache-Control "public, max-age=31536000, immutable"
 		@other not path /assets/*
 		header @other Cache-Control "no-cache"
-		try_files {path} /index.html
-		file_server
+		# Dotfiles y rutas sensibles: 404 real, nunca el index de la SPA (un escáner lo marcaba como expuesto).
+		@dotfiles path_regexp ^/\.(env|git|svn|hg|aws|ssh|docker)(/.*)?$
+		handle @dotfiles {
+			respond "No encontrado" 404
+		}
+		# Archivos con extensión que no existen: 404 real. Las rutas de la SPA no llevan extensión.
+		@withExt path_regexp \.[A-Za-z0-9]{2,8}$
+		handle @withExt {
+			try_files {path} =404
+			file_server
+		}
+		handle {
+			try_files {path} /index.html
+			file_server
+		}
 	}
 }

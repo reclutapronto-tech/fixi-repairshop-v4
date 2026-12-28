@@ -62,7 +62,7 @@ export function DashboardPage() {
     },
     {
       key: 'ready',
-      label: 'Listas sin retirar',
+      label: 'Listas sin recoger',
       note: 'Superaron el plazo de aviso configurado',
       value: s.readyNotPickedUp,
       priority: 'is-medium',
@@ -108,7 +108,7 @@ export function DashboardPage() {
       onClick: () => navigate('/orders?onlyOpen=true'),
     },
     {
-      label: 'Listas para retirar',
+      label: 'Listas para recoger',
       value: s.readyOrders,
       note: s.readyNotPickedUp > 0 ? `${s.readyNotPickedUp} superaron el plazo de aviso` : 'Mostrador al día',
       icon: 'pickup',
@@ -204,7 +204,7 @@ export function DashboardPage() {
                   <span className="fx-flow-count">
                     {String(count).padStart(2, '0')} <small>órdenes</small>
                   </span>
-                  <span className="fx-flow-name">{status === 'Received' ? 'Recibido' : status === 'Diagnosing' ? 'Diagnóstico' : status === 'WaitingParts' ? 'Esperando refacción' : status === 'InProgress' ? 'En reparación' : status === 'Testing' ? 'En pruebas' : 'Listo para retirar'}</span>
+                  <span className="fx-flow-name">{status === 'Received' ? 'Recibido' : status === 'Diagnosing' ? 'Diagnóstico' : status === 'WaitingParts' ? 'Esperando refacción' : status === 'InProgress' ? 'En reparación' : status === 'Testing' ? 'En pruebas' : 'Listo para recoger'}</span>
                   <span className="fx-stage-bar" aria-hidden="true">
                     <i style={{ width: `${count === 0 ? 0 : Math.max(8, (count / flowMax) * 100)}%` }} />
                   </span>

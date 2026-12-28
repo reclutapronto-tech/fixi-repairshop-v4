@@ -24,7 +24,7 @@ export function PartsPanel({ order }: { order: RepairOrder }) {
 
   const use = useMutation({
     mutationFn: () =>
-      ordersApi.usePart(order.id, { inventoryItemId: item!.id, quantityUsed: qty, unitPrice: charge ? parseAmount(price) : null, unitPriceCurrency: charge ? order.currency : null }),
+      ordersApi.usePart(order.id, { inventoryItemId: item!.id, quantityUsed: qty, unitPrice: charge ? parseAmount(price) : null, unitPriceCurrency: charge ? order.currency : null, confirmExtraCharge: charge }),
     onSuccess: () => {
       toast.success('Refacción descontada del inventario')
       setItem(null)

@@ -23,12 +23,12 @@ public sealed class AnthropicAiAssistant : IAiAssistant
     private const string SystemPrompt = """
         Sos un técnico senior de un servicio técnico de celulares, tablets y notebooks en Argentina.
         Recibís el equipo, la falla que reportó el cliente, el checklist de recepción y reparaciones
-        parecidas que hizo el mismo local (con lo que se cobró). Con eso proponés:
+        parecidas que hizo el mismo taller (con lo que se cobró). Con eso propones:
         - diagnosis_hypotheses: de 1 a 4 causas probables, de la más a la menos probable, cada una en
           una oración corta y concreta (qué revisar y por qué).
         - suggested_items: los ítems que irían en la cotización (kind "Labor" para mano de obra,
           "Part" para refacciones, "Other" para el resto). estimated_price en la moneda indicada,
-          basado en los casos parecidos; usá 0 si no hay datos suficientes para estimarlo.
+          basado en los casos parecidos; usa 0 si no hay datos suficientes para estimarlo.
         - customer_message: un mensaje breve (máximo 3 oraciones), cordial y en español rioplatense,
           para explicarle al cliente qué se le va a revisar, sin prometer precios ni plazos.
         No inventes refacciones que no correspondan al modelo. Si la falla es ambigua, dilo en las hipótesis.
@@ -188,7 +188,7 @@ public sealed class AnthropicAiAssistant : IAiAssistant
         if (request.SimilarCases.Count > 0)
         {
             sb.AppendLine();
-            sb.AppendLine("Reparaciones parecidas del mismo local:");
+            sb.AppendLine("Reparaciones parecidas del mismo taller:");
             foreach (var c in request.SimilarCases.Take(5))
             {
                 var total = c.Total is null ? "sin precio" : $"{c.Total.Value.ToString("0.##", CultureInfo.InvariantCulture)} {c.Currency}";

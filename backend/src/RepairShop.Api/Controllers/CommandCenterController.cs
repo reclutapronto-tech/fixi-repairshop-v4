@@ -92,7 +92,7 @@ public sealed class CommandCenterController(RepairShopDbContext db, IDateTimePro
         {
             var now = clock.UtcNow;
             var shop = new Shop(body.Name, null, null, null, "MX", now);
-            shop.UpdateRegional("MXN", "MXN", "52", "America/Mexico_City", now);
+            shop.UpdateRegional("MXN", "MXN", "52", "America/Monterrey", now);
             db.Shops.Add(shop);
             await uow.SaveChangesAsync(ct);
             db.Subscriptions.Add(Subscription.StartTrial(shop.OrganizationId, "MX", 15, now));

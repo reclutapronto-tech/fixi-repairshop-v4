@@ -4,6 +4,7 @@ using RepairShop.Application.Contracts;
 using RepairShop.Application.RepairOrders;
 using RepairShop.Domain.Common;
 using RepairShop.Domain.Inventory;
+using RepairShop.Domain.Quotes;
 
 namespace RepairShop.Application.Inventory;
 
@@ -23,6 +24,7 @@ public sealed class InventoryService
     private readonly IAuditLog _audit;
     private readonly IUnitOfWork _uow;
     private readonly IDateTimeProvider _clock;
+    private readonly IQuoteRepository _quotes;
 
     public InventoryService(
         IInventoryItemRepository items,
@@ -35,7 +37,8 @@ public sealed class InventoryService
         IShopRepository shops,
         IAuditLog audit,
         IUnitOfWork uow,
-        IDateTimeProvider clock)
+        IDateTimeProvider clock,
+        IQuoteRepository quotes)
     {
         _items = items;
         _adjustments = adjustments;
@@ -48,6 +51,7 @@ public sealed class InventoryService
         _audit = audit;
         _uow = uow;
         _clock = clock;
+        _quotes = quotes;
     }
 
     // ===== Items =====
@@ -205,6 +209,19 @@ public sealed class InventoryService
 
             var uncovered = req.QuantityUsed - covered;
             var charge = uncovered > 0 && req.UnitPrice is > 0;
+            if (charge && !req.ConfirmExtraCharge)
+            {
+                // Doble cobro: la cotización aprobada ya trae refacciones en texto libre (sin vincular a
+                // inventario, por eso no hay reserva que las cubra) y cobrar esta otra vez duplicaría el cargo.
+                var approved = (await _quotes.ListByOrderAsync(shopId, orderId, c))
+                    .FirstOrDefault(q => q.Status == QuoteStatus.Approved);
+                var unlinkedParts = approved?.Items.Where(i => i.Kind == QuoteItemKind.Part && i.InventoryItemId is null).ToList() ?? new();
+                if (unlinkedParts.Count > 0)
+                    throw new DomainException(
+                        $"La cotización aprobada ya incluye refacciones ({string.Join(", ", unlinkedParts.Select(i => i.Description))}). " +
+                        "Si esta refacción es esa misma, regístrala sin precio para no cobrarla dos veces. " +
+                        "Si es un extra distinto, confirma el cargo extra.");
+            }
             string? chargeCurrency = null;
             if (charge)
             {

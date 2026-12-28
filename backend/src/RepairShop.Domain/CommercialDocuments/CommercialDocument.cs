@@ -184,7 +184,7 @@ public sealed class CommercialDocument : IShopScoped
     {
         if (Status != CommercialDocumentStatus.Issued)
             throw new DomainException("Solo se puede cancelar un documento comercial vigente.");
-        if (string.IsNullOrWhiteSpace(reason)) throw new DomainException("Indicá el motivo de cancelación.");
+        if (string.IsNullOrWhiteSpace(reason)) throw new DomainException("Indica el motivo de cancelación.");
         if (userId == Guid.Empty) throw new DomainException("La cancelación debe tener un usuario responsable.");
 
         Status = CommercialDocumentStatus.Cancelled;

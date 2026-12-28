@@ -2,6 +2,19 @@ namespace RepairShop.Domain.Common;
 
 public static class PhoneNumber
 {
+    // Códigos de país reales (ITU) de la región y los más comunes. Un código inventado (9999) rompe los enlaces wa.me en silencio.
+    private static readonly HashSet<string> KnownCountryCodes = new(StringComparer.Ordinal)
+    {
+        "1", "52", "54", "55", "56", "57", "58", "51", "53", "591", "593", "595", "598",
+        "502", "503", "504", "505", "506", "507", "34", "351", "39", "33", "44", "49", "81", "86", "91", "61"
+    };
+
+    public static bool IsValidCountryCode(string? code)
+    {
+        var digits = Digits(code);
+        return digits.Length is >= 1 and <= 4 && KnownCountryCodes.Contains(digits);
+    }
+
     /// <summary>
     /// Digits only (keeps the number comparable regardless of formatting).
     /// </summary>

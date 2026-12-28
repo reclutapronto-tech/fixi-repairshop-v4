@@ -29,7 +29,7 @@ public sealed class CommercialDocumentsController(CommercialDocumentService serv
     public async Task<IActionResult> Pdf(Guid id, CancellationToken ct)
     {
         var doc = await documents.CommercialInvoiceAsync(CurrentUser.GetShopId(User), id, ct);
-        Response.Headers.ContentDisposition = $"inline; filename=\"{doc.FileName}\"";
+        Response.Headers.ContentDisposition = HttpExtensions.SafeContentDisposition(doc.FileName);
         return File(doc.Content, doc.ContentType);
     }
 }

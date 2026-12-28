@@ -31,7 +31,7 @@ public sealed class FiscalController : ControllerBase
     public async Task<IActionResult> InvoicePdf([FromServices] DocumentService docs, Guid id, CancellationToken ct)
     {
         var doc = await docs.InvoiceAsync(CurrentUser.GetShopId(User), id, ct);
-        Response.Headers.ContentDisposition = $"inline; filename=\"{doc.FileName}\"";
+        Response.Headers.ContentDisposition = HttpExtensions.SafeContentDisposition(doc.FileName);
         return File(doc.Content, doc.ContentType);
     }
 
