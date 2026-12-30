@@ -108,6 +108,9 @@ public sealed class RefreshTokenRepository : IRefreshTokenRepository
     public Task<RefreshToken?> GetByHashAsync(string tokenHash, CancellationToken ct)
         => _db.RefreshTokens.FirstOrDefaultAsync(x => x.TokenHash == tokenHash, ct);
 
+    public Task<RefreshToken?> GetByIdAsync(Guid id, CancellationToken ct)
+        => _db.RefreshTokens.FirstOrDefaultAsync(x => x.Id == id, ct);
+
     public Task<List<RefreshToken>> ListActiveByUserAsync(Guid userId, DateTime nowUtc, CancellationToken ct)
         => _db.RefreshTokens.Where(x => x.UserId == userId && x.RevokedAtUtc == null && x.ExpiresAtUtc > nowUtc).ToListAsync(ct);
 

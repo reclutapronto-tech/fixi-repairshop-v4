@@ -11,6 +11,11 @@ namespace RepairShop.Application.Security;
 
 public sealed class AuthService
 {
+    // Two tabs/contexts of the same browser share one cookie jar but not the web client's
+    // in-memory single-flight promise, so both can present the pre-rotation cookie at once.
+    // A duplicate of the just-rotated cookie inside this window is that benign race, not theft.
+    private static readonly TimeSpan RotationGracePeriod = TimeSpan.FromSeconds(30);
+
     private readonly IUserRepository _users;
     private readonly IShopRepository _shops;
     private readonly IUserShopAccessRepository _access;
@@ -65,32 +70,90 @@ public sealed class AuthService
 
     public async Task<AuthResult> RefreshAsync(string? rawToken, string? ip, string? userAgent, CancellationToken ct)
     {
-        var now = _clock.UtcNow;
-        var token = await FindTokenAsync(rawToken, ct);
+        if (string.IsNullOrWhiteSpace(rawToken)) throw new UnauthorizedException("No hay una sesión activa.");
+        var tokenHash = TokenHasher.Hash(rawToken);
 
-        if (token.RevokedAtUtc is not null)
+        // Serialize refreshes presenting the same cookie across API instances. The token is
+        // loaded only after taking the lock, so a concurrent duplicate observes the winner's
+        // committed rotation instead of racing it and creating an orphan branch. Failures are
+        // returned (not thrown) inside the transaction so a reuse revocation commits before
+        // the 401 is raised.
+        var outcome = await _uow.InTransactionAsync(async tx =>
         {
-            // A rotated (or revoked) refresh token was presented again: assume theft and kill
-            // the whole session family, including the current token. No grace window: the web
-            // client single-flights refreshes, so a replay is never a benign race.
-            if (token.ReplacedByTokenId is not null) await RevokeFamilyAsync(token, "reuse_detected", now, ct);
-            await _uow.SaveChangesAsync(ct);
-            throw new UnauthorizedException("La sesión expiró. Vuelve a iniciar sesión.");
-        }
-        else if (token.ExpiresAtUtc <= now)
+            await _uow.LockAsync($"fixi-refresh:{tokenHash}", tx);
+            var now = _clock.UtcNow;
+            var token = await _refreshTokens.GetByHashAsync(tokenHash, tx);
+            if (token is null) return RefreshOutcome.Failed("La sesión expiró. Vuelve a iniciar sesión.");
+
+            RefreshToken? current = token;
+            var benignDuplicate = false;
+            if (token.RevokedAtUtc is not null)
+            {
+                current = await ResolveBenignDuplicateAsync(token, now, tx);
+                if (current is null)
+                {
+                    // A rotated cookie reappeared outside the grace window (or its successor is
+                    // gone): assume theft and kill the whole session family.
+                    if (token.ReplacedByTokenId is not null)
+                    {
+                        await RevokeFamilyAsync(token, "reuse_detected", now, tx);
+                        await _uow.SaveChangesAsync(tx);
+                    }
+                    return RefreshOutcome.Failed("La sesión expiró. Vuelve a iniciar sesión.");
+                }
+                benignDuplicate = true;
+            }
+            else if (token.ExpiresAtUtc <= now)
+            {
+                return RefreshOutcome.Failed("La sesión expiró. Vuelve a iniciar sesión.");
+            }
+
+            var user = await _users.GetByIdAsync(current.UserId, tx);
+            if (user is null || !user.IsActive) return RefreshOutcome.Failed("La sesión expiró. Vuelve a iniciar sesión.");
+
+            var shops = await GetAccessibleShopsAsync(user, tx);
+            var target = shops.FirstOrDefault(s => s.ShopId == current.ShopId) ?? shops.FirstOrDefault(s => s.IsHome);
+            if (target is null) return RefreshOutcome.Failed("Tu usuario no tiene sucursales activas.");
+
+            // Benign duplicate: hand back a fresh access token only. No new refresh token is
+            // issued and no cookie is written, so the single active successor stays the only
+            // branch and the shared cookie jar keeps pointing at it.
+            var result = benignDuplicate
+                ? await IssueAsync(user, target, shops, current.FamilyId, ip, userAgent, tx, issueRefreshToken: false)
+                : await IssueAsync(user, target, shops, current.FamilyId, ip, userAgent, tx, rotate: current);
+            return RefreshOutcome.Succeeded(result);
+        }, ct);
+
+        return outcome.Result ?? throw new UnauthorizedException(outcome.Error!);
+    }
+
+    /// <summary>
+    /// When a just-rotated cookie is presented again within the grace window, follows the
+    /// replacement chain to the still-active successor and returns it. Returns null when the
+    /// presentation is not a benign concurrent duplicate (outside grace, not a rotation, or
+    /// the successor chain no longer ends in an active token, e.g. after logout).
+    /// </summary>
+    private async Task<RefreshToken?> ResolveBenignDuplicateAsync(RefreshToken token, DateTime now, CancellationToken ct)
+    {
+        if (token.ReplacedByTokenId is null || token.RevokedReason != "rotated") return null;
+        if (token.RevokedAtUtc is null || token.RevokedAtUtc.Value < now - RotationGracePeriod) return null;
+
+        var current = token;
+        for (var hops = 0; hops < 10 && current.ReplacedByTokenId is not null; hops++)
         {
-            throw new UnauthorizedException("La sesión expiró. Vuelve a iniciar sesión.");
+            var next = await _refreshTokens.GetByIdAsync(current.ReplacedByTokenId.Value, ct);
+            if (next is null || next.UserId != token.UserId || next.FamilyId != token.FamilyId) return null;
+            current = next;
+            if (current.IsActive(now)) return current;
+            if (current.RevokedReason != "rotated") return null;
         }
+        return null;
+    }
 
-        var user = await _users.GetByIdAsync(token.UserId, ct);
-        if (user is null || !user.IsActive) throw new UnauthorizedException("La sesión expiró. Vuelve a iniciar sesión.");
-
-        var shops = await GetAccessibleShopsAsync(user, ct);
-        var target = shops.FirstOrDefault(s => s.ShopId == token.ShopId) ?? shops.FirstOrDefault(s => s.IsHome)
-                     ?? throw new UnauthorizedException("Tu usuario no tiene sucursales activas.");
-
-        var result = await IssueAsync(user, target, shops, token.FamilyId, ip, userAgent, ct, rotate: token);
-        return result;
+    private sealed record RefreshOutcome(AuthResult? Result, string? Error)
+    {
+        public static RefreshOutcome Succeeded(AuthResult result) => new(result, null);
+        public static RefreshOutcome Failed(string error) => new(null, error);
     }
 
     public async Task LogoutAsync(string? rawToken, CancellationToken ct)
@@ -291,16 +354,22 @@ public sealed class AuthService
         string? ip,
         string? userAgent,
         CancellationToken ct,
-        RefreshToken? rotate = null)
+        RefreshToken? rotate = null,
+        bool issueRefreshToken = true)
     {
         var now = _clock.UtcNow;
         var access = _jwt.CreateAccessToken(user, shop.ShopId, shop.Role, shop.OrganizationId);
 
-        var raw = TokenHasher.NewToken();
-        var refreshExpires = now.Add(_jwt.RefreshTokenLifetime);
-        var refresh = new RefreshToken(user.Id, shop.ShopId, TokenHasher.Hash(raw), familyId, now, refreshExpires, ip, userAgent);
-        await _refreshTokens.AddAsync(refresh, ct);
-        rotate?.Revoke("rotated", now, refresh.Id);
+        string? raw = null;
+        DateTime? refreshExpires = null;
+        if (issueRefreshToken)
+        {
+            raw = TokenHasher.NewToken();
+            refreshExpires = now.Add(_jwt.RefreshTokenLifetime);
+            var refresh = new RefreshToken(user.Id, shop.ShopId, TokenHasher.Hash(raw), familyId, now, refreshExpires.Value, ip, userAgent);
+            await _refreshTokens.AddAsync(refresh, ct);
+            rotate?.Revoke("rotated", now, refresh.Id);
+        }
 
         await _uow.SaveChangesAsync(ct);
 

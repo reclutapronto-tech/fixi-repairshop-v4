@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { errorMessage, fieldErrors, toProblem } from './http'
 
 const axiosError = (status: number, data?: unknown, code?: string) => ({ isAxiosError: true, code, message: 'Request failed', response: status ? { status, data } : undefined })
@@ -62,4 +62,66 @@ it('distinguishes incorrect login credentials from an expired session', () => {
 it('preserves actionable authentication errors supplied by the application', () => {
   expect(errorMessage(axiosError(401, { detail: 'Email o contraseña incorrectos.' }))).toBe('Email o contraseña incorrectos.')
   expect(errorMessage(axiosError(401, { detail: 'Tu usuario no tiene sucursales activas.' }))).toBe('Tu usuario no tiene sucursales activas.')
+})
+
+describe('session refresh lock', () => {
+  const originalLocks = Object.getOwnPropertyDescriptor(globalThis.navigator, 'locks')
+
+  afterEach(() => {
+    if (originalLocks) Object.defineProperty(globalThis.navigator, 'locks', originalLocks)
+    else Reflect.deleteProperty(globalThis.navigator, 'locks')
+  })
+
+  it('serializes refresh work through the Web Locks API when available', async () => {
+    let tail: Promise<unknown> = Promise.resolve()
+    const names: string[] = []
+    Object.defineProperty(globalThis.navigator, 'locks', {
+      configurable: true,
+      value: {
+        request: (name: string, callback: () => Promise<unknown>) => {
+          names.push(name)
+          const run = tail.then(callback, callback)
+          tail = run.catch(() => undefined)
+          return run
+        },
+      },
+    })
+    const { withSessionRefreshLock } = await import('./http')
+    const events: string[] = []
+    const first = withSessionRefreshLock(async () => {
+      events.push('first:start')
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      events.push('first:end')
+      return 1
+    })
+    const second = withSessionRefreshLock(async () => {
+      events.push('second:start')
+      return 2
+    })
+    await expect(Promise.all([first, second])).resolves.toEqual([1, 2])
+    expect(events).toEqual(['first:start', 'first:end', 'second:start'])
+    expect(names).toEqual(['fixi-session-refresh', 'fixi-session-refresh'])
+  })
+
+  it('falls back to running the work when Web Locks is unavailable', async () => {
+    Object.defineProperty(globalThis.navigator, 'locks', { configurable: true, value: undefined })
+    const { withSessionRefreshLock } = await import('./http')
+    await expect(withSessionRefreshLock(async () => 'ok')).resolves.toBe('ok')
+  })
+
+  it('falls back when the lock cannot be acquired, without rerunning started work', async () => {
+    Object.defineProperty(globalThis.navigator, 'locks', {
+      configurable: true,
+      value: { request: () => Promise.reject(new Error('lock unavailable')) },
+    })
+    const { withSessionRefreshLock } = await import('./http')
+    let runs = 0
+    await expect(
+      withSessionRefreshLock(async () => {
+        runs += 1
+        return 'fallback'
+      })
+    ).resolves.toBe('fallback')
+    expect(runs).toBe(1)
+  })
 })

@@ -51,5 +51,9 @@ public sealed record AcceptInvitationRequest(
 
 public sealed record TokenInfoResponse(string Email, string DisplayName, string ShopName, string Purpose, DateTime ExpiresAtUtc);
 
-/// <summary>Result of a successful authentication: response body + the refresh token to set as cookie.</summary>
-public sealed record AuthResult(LoginResponse Response, string RefreshToken, DateTime RefreshTokenExpiresAtUtc);
+/// <summary>
+/// Result of a successful authentication: response body + the refresh token to set as cookie.
+/// RefreshToken is null for a benign concurrent duplicate refresh: the browser's shared cookie jar
+/// already holds the successor issued to the winning request, so the response must not overwrite it.
+/// </summary>
+public sealed record AuthResult(LoginResponse Response, string? RefreshToken, DateTime? RefreshTokenExpiresAtUtc);

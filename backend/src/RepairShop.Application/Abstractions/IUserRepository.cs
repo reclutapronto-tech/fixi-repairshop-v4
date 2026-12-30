@@ -30,6 +30,7 @@ public interface IUserShopAccessRepository
 public interface IRefreshTokenRepository
 {
     Task<RefreshToken?> GetByHashAsync(string tokenHash, CancellationToken ct);
+    Task<RefreshToken?> GetByIdAsync(Guid id, CancellationToken ct);
     Task<List<RefreshToken>> ListActiveByUserAsync(Guid userId, DateTime nowUtc, CancellationToken ct);
     Task<List<RefreshToken>> ListByFamilyAsync(Guid userId, Guid familyId, CancellationToken ct);
     Task AddAsync(RefreshToken token, CancellationToken ct);

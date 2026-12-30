@@ -179,7 +179,10 @@ public sealed class AuthController : ControllerBase
 
     private ApiResponse<LoginResponse> Issue(AuthResult result)
     {
-        _cookie.Write(Response, result.RefreshToken, result.RefreshTokenExpiresAtUtc);
+        // Null refresh = benign concurrent duplicate: the shared cookie jar already has the
+        // successor from the winning refresh; writing anything here could resurrect a stale cookie.
+        if (result.RefreshToken is not null && result.RefreshTokenExpiresAtUtc is not null)
+            _cookie.Write(Response, result.RefreshToken, result.RefreshTokenExpiresAtUtc.Value);
         Response.Headers.CacheControl = "no-store";
         return Envelope.Ok(result.Response);
     }

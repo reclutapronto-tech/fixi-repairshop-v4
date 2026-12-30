@@ -60,29 +60,55 @@ http.interceptors.request.use((config) => {
   return config
 })
 
-// One refresh at a time: concurrent 401s wait for the same promise.
+// One refresh at a time in this tab: concurrent 401s wait for the same promise.
 let refreshing: Promise<LoginResponse | null> | null = null
+
+type LockManagerLike = {
+  request: <T>(name: string, callback: () => Promise<T>) => Promise<T>
+}
+
+/**
+ * Serializes session refresh across tabs/contexts of this origin (they share the refresh
+ * cookie jar but not this module's in-memory promise). Falls back to running the work
+ * directly where the Web Locks API is unavailable or cannot be acquired; the backend also
+ * tolerates a concurrent duplicate cookie, so the fallback never logs the user out.
+ */
+export async function withSessionRefreshLock<T>(work: () => Promise<T>): Promise<T> {
+  const locks = (globalThis.navigator as Navigator & { locks?: LockManagerLike } | undefined)?.locks
+  if (!locks?.request) return work()
+  let started = false
+  try {
+    return await locks.request('fixi-session-refresh', async () => {
+      started = true
+      return work()
+    })
+  } catch (error) {
+    if (started) throw error
+    return work()
+  }
+}
 
 export function refreshSession(): Promise<LoginResponse | null> {
   if (!refreshing) {
-    refreshing = axios
-      .post<ApiResponse<LoginResponse>>(`${API_BASE}/auth/refresh`, null, { withCredentials: true, headers: REFRESH_HEADER })
-      .then((res) => {
-        const session = res.data.data
-        accessToken = session.accessToken
-        setSessionHint(true)
-        sessionListener?.(session)
-        return session
-      })
-      .catch(() => {
-        accessToken = null
-        setSessionHint(false)
-        sessionListener?.(null)
-        return null
-      })
-      .finally(() => {
-        setTimeout(() => (refreshing = null), 0)
-      })
+    refreshing = withSessionRefreshLock(() =>
+      axios
+        .post<ApiResponse<LoginResponse>>(`${API_BASE}/auth/refresh`, null, { withCredentials: true, headers: REFRESH_HEADER })
+        .then((res) => {
+          const session = res.data.data
+          accessToken = session.accessToken
+          setSessionHint(true)
+          sessionListener?.(session)
+          return session
+        })
+        .catch(() => {
+          accessToken = null
+          setSessionHint(false)
+          sessionListener?.(null)
+          return null
+        })
+    ).finally(() => {
+      setTimeout(() => (refreshing = null), 0)
+    })
   }
   return refreshing
 }

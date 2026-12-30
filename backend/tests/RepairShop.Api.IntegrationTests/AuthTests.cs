@@ -1,6 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
 using FluentAssertions;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Npgsql;
 
 namespace RepairShop.Api.IntegrationTests;
 
@@ -56,6 +60,119 @@ public sealed class AuthTests
         (await client.Post("/auth/logout-all")).StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await client.Get("/auth/me")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await client.Post("/auth/refresh")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [IntegrationFact]
+    public async Task Concurrent_refresh_with_same_cookie_keeps_one_active_branch()
+    {
+        var http = RawClient();
+        var cookieA = await LoginCookieAsync(http);
+
+        // Two tabs/contexts presenting the same pre-rotation cookie at once.
+        var responses = await Task.WhenAll(RefreshAsync(http, cookieA), RefreshAsync(http, cookieA));
+        responses.Should().OnlyContain(r => r.StatusCode == HttpStatusCode.OK);
+        var winners = responses.Select(RefreshCookieOrNull).Where(c => c is not null).Cast<string>().ToList();
+        winners.Should().ContainSingle("only the winning refresh rotates the cookie; the duplicate must not write one");
+        var cookieB = winners[0];
+        cookieB.Should().NotBe(cookieA);
+        (await ActiveFamilyTokensAsync(cookieB)).Should().Be(1);
+
+        // Immediate sequential duplicate of the old cookie is still benign inside the grace
+        // window: access token only, no new cookie, no orphan branch.
+        var duplicate = await RefreshAsync(http, cookieA);
+        duplicate.StatusCode.Should().Be(HttpStatusCode.OK);
+        RefreshCookieOrNull(duplicate).Should().BeNull();
+        (await ActiveFamilyTokensAsync(cookieB)).Should().Be(1);
+
+        // The session is alive: the successor cookie refreshes normally.
+        var next = await RefreshAsync(http, cookieB);
+        next.StatusCode.Should().Be(HttpStatusCode.OK);
+        var cookieC = RefreshCookieOrNull(next);
+        cookieC.Should().NotBeNullOrWhiteSpace().And.NotBe(cookieB);
+        (await ActiveFamilyTokensAsync(cookieC!)).Should().Be(1);
+
+        // After logout, replaying an old cookie inside the grace window must not resurrect it.
+        (await LogoutAsync(http, cookieC!)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await RefreshAsync(http, cookieA)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await RefreshAsync(http, cookieC!)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [IntegrationFact]
+    public async Task Replay_of_rotated_cookie_outside_grace_revokes_the_family()
+    {
+        var http = RawClient();
+        var cookieA = await LoginCookieAsync(http);
+        var rotated = await RefreshAsync(http, cookieA);
+        rotated.StatusCode.Should().Be(HttpStatusCode.OK);
+        var cookieB = RefreshCookieOrNull(rotated);
+        cookieB.Should().NotBeNullOrWhiteSpace();
+
+        await AgeRevokedTokenAsync(cookieA, TimeSpan.FromSeconds(31));
+
+        (await RefreshAsync(http, cookieA)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await RefreshAsync(http, cookieB!)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await ActiveFamilyTokensAsync(cookieB!)).Should().Be(0);
+    }
+
+    private HttpClient RawClient()
+        => _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false, BaseAddress = new Uri("http://localhost") });
+
+    private static async Task<string> LoginCookieAsync(HttpClient http)
+    {
+        var res = await http.PostAsJsonAsync("/api/v1/auth/login", new { email = "admin@local", password = "Admin123456" });
+        res.StatusCode.Should().Be(HttpStatusCode.OK);
+        var cookie = RefreshCookieOrNull(res);
+        cookie.Should().NotBeNullOrWhiteSpace();
+        return cookie!;
+    }
+
+    private static Task<HttpResponseMessage> RefreshAsync(HttpClient http, string cookie)
+        => SendWithCookieAsync(http, "/api/v1/auth/refresh", cookie);
+
+    private static Task<HttpResponseMessage> LogoutAsync(HttpClient http, string cookie)
+        => SendWithCookieAsync(http, "/api/v1/auth/logout", cookie);
+
+    private static Task<HttpResponseMessage> SendWithCookieAsync(HttpClient http, string path, string cookie)
+    {
+        var req = new HttpRequestMessage(HttpMethod.Post, path);
+        req.Headers.Add("X-RS-Refresh", "1");
+        req.Headers.Add("Cookie", $"rs_refresh={cookie}");
+        return http.SendAsync(req);
+    }
+
+    private static string? RefreshCookieOrNull(HttpResponseMessage res)
+    {
+        if (!res.Headers.TryGetValues("Set-Cookie", out var values)) return null;
+        var header = values.FirstOrDefault(v => v.StartsWith("rs_refresh=", StringComparison.Ordinal));
+        if (header is null) return null;
+        var value = header.Split(';', 2)[0]["rs_refresh=".Length..];
+        return string.IsNullOrWhiteSpace(value) ? null : value;
+    }
+
+    private static string TokenHash(string raw)
+        => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw))).ToLowerInvariant();
+
+    private async Task<int> ActiveFamilyTokensAsync(string anyFamilyCookie)
+    {
+        await using var conn = new NpgsqlConnection(_factory.ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand(
+            "SELECT count(*) FROM refresh_tokens WHERE \"FamilyId\" = (SELECT \"FamilyId\" FROM refresh_tokens WHERE \"TokenHash\" = @hash) AND \"RevokedAtUtc\" IS NULL",
+            conn);
+        cmd.Parameters.AddWithValue("hash", TokenHash(anyFamilyCookie));
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync());
+    }
+
+    private async Task AgeRevokedTokenAsync(string rawCookie, TimeSpan age)
+    {
+        await using var conn = new NpgsqlConnection(_factory.ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand(
+            "UPDATE refresh_tokens SET \"RevokedAtUtc\" = now() - @age WHERE \"TokenHash\" = @hash",
+            conn);
+        cmd.Parameters.AddWithValue("age", age);
+        cmd.Parameters.AddWithValue("hash", TokenHash(rawCookie));
+        (await cmd.ExecuteNonQueryAsync()).Should().Be(1);
     }
 
     [IntegrationFact]
